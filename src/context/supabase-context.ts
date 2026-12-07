@@ -7,8 +7,13 @@ export type SyncContextValue = {
   user: User | null
   session: Session | null
   status: CloudStatus
+  realtimeConnected: boolean
   lastSyncedAt: number | null
   signIn: (email: string) => Promise<string | null>
+  signInWithPassword: (email: string, password: string) => Promise<string | null>
+  signUp: (email: string, password: string) => Promise<string | null>
+  requestPasswordReset: (email: string) => Promise<string | null>
+  updatePassword: (password: string) => Promise<string | null>
   signOut: () => Promise<string | null>
   syncNow: () => Promise<void>
   syncChecklist: (items: Array<{ id: string; category: string; title: string; done: boolean; custom?: boolean }>) => Promise<void>

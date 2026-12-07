@@ -1,28 +1,24 @@
 # FrostGuard AI Demo Script
 
-Target duration: 2 minutes 55 seconds.
+Target recording length: 45–55 seconds. Use production only and show verified behavior. Do not claim physical GPS, authenticated cloud sync, RLS, or two-browser Realtime until those are verified.
 
-## 0:00–0:20
-"Winter emergencies can start quietly and escalate quickly. FrostGuard AI helps people understand conditions and prepare with calm, practical guidance."
+## 0:00–0:08 — Introduction
+"FrostGuard AI is a winter preparedness app for live weather context, practical planning, public facility discovery, and clearly labeled safety simulations."
 
-## 0:20–0:50
-"This is the live application dashboard. It presents current weather, forecasts, timestamps, and an explicit data source status."
+## 0:08–0:17 — Weather
+"The dashboard shows current weather from Open-Meteo for the selected city. Location permissions are optional; this view is city-based, not a physical GPS test."
 
-## 0:50–1:15
-"The educational risk estimate explains contributing weather factors and is never presented as an official emergency warning."
+## 0:17–0:30 — Safety Map
+"Here, a production search displays public OpenStreetMap facility results as cards and map markers. Selecting a result opens its details and external directions. Listings may be incomplete or outdated; availability and route safety are not verified."
 
-## 1:15–1:40
-"The personalized preparedness plan combines the user's activity with current conditions and existing checklist progress. It can be saved, printed, or exported."
+## 0:30–0:39 — Preparedness and guide
+"The app includes a practical winter checklist and predefined offline educational guidance."
 
-## 1:40–2:00
-"The map uses OpenStreetMap and requires explicit consent before browser location access. Routes are not presented as verified safe."
-Only show facility results that were actually returned by the live provider. Explain that availability and shelter status are not verified.
+## 0:39–0:48 — Transparency
+"SOS and Community are simulations only. Supabase authenticated sync and Realtime still need two authorized accounts for final live verification. Always follow official local guidance."
 
-## 2:00–2:20
-"The safety assistant offers preparedness guidance. Live Gemini responses are clearly separated from the offline predefined guide."
-
-## 2:20–2:40
-"The SOS page is visibly labeled as a simulation. It does not contact services or people."
-
-## 2:40–2:55
-"FrostGuard combines Open-Meteo, OpenStreetMap, accessible React interfaces, and transparent local-first features. Always verify conditions through official local sources."
+## Recording notes
+- Only include screens that load successfully during the recording.
+- Do not sign in, expose private data, or trigger real-world services.
+- Do not describe city selection as physical GPS.
+- Supabase status, account data, and Realtime are not part of the demo until live tests pass.

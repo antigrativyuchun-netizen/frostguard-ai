@@ -1,41 +1,58 @@
-# FrostGuard AI
+# FrostGuard AI — Devpost Submission Draft
+
+## Project name
+FrostGuard AI
 
 ## Elevator pitch
-A responsive winter safety platform for weather awareness, practical preparedness, consent-based maps, and clearly labeled emergency simulations.
+FrostGuard AI helps people prepare for winter conditions with current weather context, an educational risk estimate, practical checklists, public facility mapping, and transparent offline guidance.
 
 ## Inspiration
-Winter emergencies benefit from calm planning and transparent educational tools that do not replace official emergency services.
+Winter emergencies can escalate quickly. We wanted to make preparedness calmer and more accessible without pretending to replace official warnings, emergency services, or local expertise.
 
 ## What it does
-FrostGuard provides live weather data, an educational winter risk estimate, preparedness tracking, a consent-based map, an offline safety assistant, resources, and local simulations.
+- Displays current and forecast weather from Open-Meteo for a selected city.
+- Provides a transparent educational winter-risk estimate.
+- Offers preparedness plans, persistent checklist progress, and safety resources.
+- Displays nearby public facilities from OpenStreetMap/Overpass with category filters, map markers, result cards, and external directions.
+- Provides predefined offline educational responses.
+- Labels SOS and Community features as simulations; they do not contact people or emergency services.
+- Keeps guest use available. Supabase account and cloud features are optional.
 
 ## How it was built
-React, TypeScript, Vite, React Router, Framer Motion, Recharts, Leaflet, Open-Meteo, Gemini, Vercel Functions, and Vitest.
+React, TypeScript, Vite, React Router, Supabase Auth/Postgres/Realtime, Vercel Functions, Leaflet/OpenStreetMap, Open-Meteo, Vitest, and Playwright. Gemini is an optional integration and is not required for the offline guide.
 
-## Challenges and limitations
-Weather, location permissions, network availability, API quotas, and official emergency information vary by region. The project uses transparent demo and cached states rather than presenting unverified data as official.
+## Supabase architecture
+The browser uses the public Supabase publishable key with persistent Auth sessions. User-owned records are protected by row-level security policies. PostgreSQL Changes channels are used for supported Realtime updates. The migration includes preferences, checklists, preparedness plans/items, notifications, and private SOS/Community simulation records. Never ship a service-role key to the browser.
 
-## Verified quality
-- Live production facility probes returned 100 bounded hospital/pharmacy elements for Tashkent, Samarkand, London, and Seoul. Each count is capped by the application response limit.
-- Supabase REST connectivity and migration history were verified; authenticated two-account Realtime/RLS testing remains pending.
-- 8 unit tests passed.
-- 11 Chromium browser tests passed.
-- 12 WebKit browser tests passed in the combined pass where applicable; the isolated city test passed after a corrected locator.
-- Lighthouse desktop: Performance 92, Accessibility 94, Best Practices 100, SEO 92.
-- TypeScript, lint, and production build passed.
-- 26 Chromium/WebKit browser tests passed.
-- GitHub Actions release run passed.
-- GitHub and Vercel production releases are verified.
-- Live Tashkent Open-Meteo smoke request succeeded.
-- Live Overpass facility search is verified through the production Vercel endpoint.
-- Gemini requires credentials and the live endpoint is disabled by default until abuse protection is configured.
+**Verification disclosure:** the migration and unauthenticated REST connectivity were previously verified. Real authenticated CRUD, two-account RLS isolation, and two-browser Realtime have not yet been verified because dedicated authorized test accounts were not available. Current notifications are in-memory UI state, and some cloud history paths are upload-only; do not claim complete cloud CRUD for these records.
 
-## What's next
-Authoritative local alerts, localization, and broader validated facility data.
+## Challenges
+Public facility services can be slow or rate-limited, and public map data is not an authoritative directory. Location requires explicit consent. Cross-device cloud behavior must be tested with authorized accounts, not inferred from a local UI state.
 
-## Third-party credits
-Open-Meteo, OpenStreetMap, Lucide, Recharts, Ready.gov, National Weather Service, CDC, and American Red Cross.
+## Accomplishments
+- Production Safety Map search rendered 100 bounded facility cards and map markers in Tashkent; a selected facility exposed details and directions.
+- Current Tashkent weather rendered on the production dashboard.
+- Latest measured production Lighthouse scores: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
+- The latest deployed commit `bac9603` passed GitHub Actions.
+- Last recorded automated baseline: 12 unit tests, 26 Chromium/WebKit browser tests, typecheck, and production build passed; runtime dependency audit found zero vulnerabilities.
+
+## Limitations
+- Public facility names and data may be incomplete or outdated. Facility availability, shelter status, and route safety are not validated.
+- Weather and mapping depend on third-party network/service availability.
+- Physical GPS has not been tested on a device in this verification pass.
+- Authenticated database CRUD, two-user RLS isolation, and cross-browser Realtime still require manual testing with dedicated accounts.
+- Gemini is optional and live AI is not required; offline guide responses are predefined educational content.
+- SOS and Community remain local simulations.
+
+## Technology stack
+React, TypeScript, Vite, Supabase, Vercel, Leaflet, OpenStreetMap, Open-Meteo, Vitest, and Playwright.
+
+## AI assistance disclosure
+ChatGPT and GitHub Copilot were used as development assistants for planning, code changes, debugging, test execution, and documentation. No unverified participant contributions are claimed.
 
 ## Links
-- Live website: https://frostguard-ai.vercel.app
 - GitHub: https://github.com/antigrativyuchun-netizen/frostguard-ai
+- Production: https://frostguard-ai.vercel.app
+- Demo video: not yet recorded; add the reviewed video URL here before submission.
+
+Do not submit this draft until the remaining verification and demo recording are reviewed.

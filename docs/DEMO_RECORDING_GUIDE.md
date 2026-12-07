@@ -1,17 +1,17 @@
 # FrostGuard Demo Recording Guide
 
 ## Before recording
-- Use HTTPS production and allow browser location only if a real device location will be demonstrated.
-- If GPS is not used, clearly record the city-selection and map-selection flow instead of claiming physical GPS verification.
-- Record only facility results that appear successfully in the application.
-- Confirm Supabase Realtime is live before including a two-browser synchronization demonstration.
+- Open the production URL in the integrated browser and make sure the page is visible.
+- Use the prepared Playwright script at `frostguard-production-demo.js`; it saves a WebM in the session files directory.
+- If the page is hidden, reveal it before recording. Do not record mocked or hidden-page footage.
+- Do not demonstrate sign-in, cloud data, two-browser Realtime, physical GPS, or RLS unless those specific behaviors have been manually verified.
+- Record only facility results that appear successfully in the application. Public listings may be incomplete or outdated.
 
 ## Suggested sequence
-- 0:00–0:15 application introduction
-- 0:15–0:40 consent-based location and real weather
-- 0:40–1:00 city switching and synchronized dashboard
-- 1:00–1:25 Safety Map and verified facilities, if available
-- 1:25–1:45 preparedness plan
-- 1:45–2:10 Supabase Realtime in two browsers, only if verified
-- 2:10–2:30 offline safety guide and SOS simulation
-- 2:30–2:55 privacy, limitations, and conclusion
+- 0:00–0:08 live city weather
+- 0:08–0:21 real production Safety Map results and selected facility
+- 0:21–0:32 preparedness plan
+- 0:32–0:42 predefined offline guidance
+- 0:42–0:52 SOS simulation disclosure and limitations
+
+The recording is currently **not captured**: the integrated browser remained `hidden` after a reveal request. The script is prepared but has not been run end-to-end.

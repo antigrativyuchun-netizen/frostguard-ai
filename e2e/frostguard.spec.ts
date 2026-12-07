@@ -99,6 +99,24 @@ test('preparedness plan generation and save', async ({ page }) => {
   await expect(page.getByText(/Last saved locally/i)).toBeVisible()
 })
 
+test('settings expose secure Supabase authentication options when configured', async ({ page }) => {
+  await page.goto('/app/settings')
+  const authentication = page.getByLabel('Authentication')
+  test.skip(await authentication.count() === 0, 'Supabase is not configured in this test environment.')
+
+  await expect(authentication.locator('option')).toHaveText([
+    'Email sign-in link',
+    'Sign in with password',
+    'Create account',
+    'Forgot password',
+  ])
+  await authentication.selectOption('signup')
+  await expect(page.getByLabel('Password')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible()
+  await authentication.selectOption('reset')
+  await expect(page.getByRole('button', { name: 'Send recovery link' })).toBeVisible()
+})
+
 test('map loads and geolocation denial is handled', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.geolocation = { getCurrentPosition: (_success, error) => error?.({ code: 1, message: 'denied' } as GeolocationPositionError) } as Geolocation

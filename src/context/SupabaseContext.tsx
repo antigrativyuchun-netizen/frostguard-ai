@@ -9,8 +9,10 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [status, setStatus] = useState<CloudStatus>(supabaseConfigured ? 'connecting' : 'local')
+  const [realtimeConnected, setRealtimeConnected] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => loadJson<number | null>(KEYS.lastSync, null))
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null)
+  const realtimeConnectedRef = useRef(false)
 
   const applyCloudChecklist = useCallback(async () => {
     if (!supabase || !user) return
@@ -20,7 +22,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       .eq('user_id', user.id)
     if (error) {
       setStatus('sync_failed')
-      return
+      throw error
     }
     if (data) {
       const checklist = data.map(item => ({
@@ -51,10 +53,11 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
         updated_at: new Date().toISOString(),
       })), { onConflict: 'id' })
       if (upsertError) throw upsertError
-      const { data: remoteItems } = await supabase
+      const { data: remoteItems, error: remoteItemsError } = await supabase
         .from('checklist_items')
         .select('id')
         .eq('user_id', user.id)
+      if (remoteItemsError) throw remoteItemsError
       const localIds = new Set(items.map(item => item.id))
       const removedIds = (remoteItems ?? []).map(item => item.id).filter(id => !localIds.has(id))
       if (removedIds.length) {
@@ -66,7 +69,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
         if (deleteError) throw deleteError
       }
       await applyCloudChecklist()
-      setStatus(navigator.onLine ? 'live' : 'offline')
+      setStatus(!navigator.onLine ? 'offline' : realtimeConnectedRef.current ? 'live' : 'connecting')
       const now = Date.now()
       setLastSyncedAt(now)
       saveJson(KEYS.lastSync, now)
@@ -83,7 +86,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       const preferences = loadJson<unknown>(KEYS.prefs, null)
       if (preferences) {
         const preferencesRecord = preferences as Record<string, unknown>
-        await supabase.from('user_preferences').upsert({
+        const { error } = await supabase.from('user_preferences').upsert({
           user_id: user.id,
           theme: preferencesRecord.theme ?? 'dark',
           temperature_unit: preferencesRecord.unit ?? 'celsius',
@@ -91,10 +94,11 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
           reduced_motion: preferencesRecord.reduced ?? false,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' })
+        if (error) throw error
       }
       const checklist = loadJson<Array<{ id: string; category: string; title: string; done: boolean; custom?: boolean }>>(KEYS.checklist, [])
       if (checklist.length) {
-        await supabase.from('checklist_items').upsert(checklist.map(item => ({
+        const { error } = await supabase.from('checklist_items').upsert(checklist.map(item => ({
           id: item.id,
           user_id: user.id,
           title: item.title,
@@ -103,6 +107,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
           is_custom: Boolean(item.custom),
           updated_at: new Date().toISOString(),
         })), { onConflict: 'id' })
+        if (error) throw error
       }
       const { data: cloudChecklist, error } = await supabase
         .from('checklist_items')
@@ -132,14 +137,15 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
 
       const localPlan = loadJson<{ activity: string; items: Array<{ id: string; title: string; detail: string; done: boolean }>; createdAt: string; city?: string; weatherTimestamp?: string | null; riskLevel?: string } | null>(KEYS.plan, null)
       if (localPlan) {
-        const { data: existingPlans } = await supabase
+        const { data: existingPlans, error: existingPlansError } = await supabase
           .from('preparedness_plans')
           .select('id')
           .eq('user_id', user.id)
           .eq('activity_type', localPlan.activity)
           .limit(1)
+        if (existingPlansError) throw existingPlansError
         const planId = existingPlans?.[0]?.id ?? crypto.randomUUID()
-        await supabase.from('preparedness_plans').upsert({
+        const { error: planError } = await supabase.from('preparedness_plans').upsert({
           id: planId,
           user_id: user.id,
           activity_type: localPlan.activity,
@@ -148,7 +154,8 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
           weather_data_timestamp: localPlan.weatherTimestamp ?? null,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'id' })
-        await supabase.from('preparedness_plan_items').upsert(localPlan.items.map((item, index) => ({
+        if (planError) throw planError
+        const { error: planItemsError } = await supabase.from('preparedness_plan_items').upsert(localPlan.items.map((item, index) => ({
           id: item.id,
           plan_id: planId,
           title: item.title,
@@ -157,11 +164,12 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
           sort_order: index,
           updated_at: new Date().toISOString(),
         })), { onConflict: 'id' })
+        if (planItemsError) throw planItemsError
       }
 
       const sosHistory = loadJson<Array<{ id: string; type: string; created: string }>>(KEYS.sos, [])
       if (sosHistory.length) {
-        await supabase.from('sos_simulations').upsert(sosHistory.map(item => ({
+        const { error } = await supabase.from('sos_simulations').upsert(sosHistory.map(item => ({
           id: item.id,
           user_id: user.id,
           simulation_type: item.type,
@@ -169,11 +177,12 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
           is_demo: true,
           created_at: item.created,
         })), { onConflict: 'id' })
+        if (error) throw error
       }
 
       const incidents = loadJson<Array<{ id: string; category: string; location: string; status: string; created: string }>>(KEYS.incidents, [])
       if (incidents.length) {
-        await supabase.from('community_demo_incidents').upsert(incidents.map(item => ({
+        const { error } = await supabase.from('community_demo_incidents').upsert(incidents.map(item => ({
           id: item.id,
           user_id: user.id,
           category: item.category,
@@ -183,11 +192,12 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
           created_at: item.created,
           updated_at: new Date().toISOString(),
         })), { onConflict: 'id' })
+        if (error) throw error
       }
       const now = Date.now()
       setLastSyncedAt(now)
       saveJson(KEYS.lastSync, now)
-      setStatus(navigator.onLine ? 'live' : 'offline')
+      setStatus(!navigator.onLine ? 'offline' : realtimeConnectedRef.current ? 'live' : 'connecting')
     } catch {
       setStatus('sync_failed')
     }
@@ -200,6 +210,8 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       if (!active) return
       setSession(data.session)
       setUser(data.session?.user ?? null)
+      realtimeConnectedRef.current = false
+      setRealtimeConnected(false)
       setStatus(data.session ? 'offline' : 'local')
       if (data.session && loadJson<boolean>(KEYS.cloudSyncConsent, false) === true) {
         void syncNow()
@@ -208,6 +220,8 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
       setUser(nextSession?.user ?? null)
+      realtimeConnectedRef.current = false
+      setRealtimeConnected(false)
       setStatus(nextSession ? 'connecting' : 'local')
     })
     return () => {
@@ -220,17 +234,28 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     if (!supabase || !user) {
       channelRef.current?.unsubscribe()
       channelRef.current = null
+      setRealtimeConnected(false)
       return
     }
     const client = supabase
     const channel = client.channel(`frostguard-user-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist_items', filter: `user_id=eq.${user.id}` }, () => void applyCloudChecklist())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist_items', filter: `user_id=eq.${user.id}` }, () => {
+        void applyCloudChecklist().catch(() => setStatus('sync_failed'))
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'preparedness_plans', filter: `user_id=eq.${user.id}` }, () => void syncNow())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'preparedness_plan_items' }, () => void syncNow())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, () => void syncNow())
       .subscribe(state => {
-        if (state === 'SUBSCRIBED') setStatus(navigator.onLine ? 'live' : 'offline')
-        if (state === 'CHANNEL_ERROR') setStatus('sync_failed')
+        if (state === 'SUBSCRIBED') {
+          realtimeConnectedRef.current = true
+          setRealtimeConnected(true)
+          setStatus(navigator.onLine ? 'live' : 'offline')
+        }
+        if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
+          realtimeConnectedRef.current = false
+          setRealtimeConnected(false)
+          setStatus(state === 'CLOSED' ? 'connecting' : 'sync_failed')
+        }
       })
     channelRef.current = channel
     return () => { client.removeChannel(channel) }
@@ -262,6 +287,36 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       email,
       options: { emailRedirectTo: `${window.location.origin}/app/settings` },
     })
+    return error?.message ?? null
+  }, [])
+
+  const signInWithPassword = useCallback(async (email: string, password: string) => {
+    if (!supabase) return 'Supabase is not configured.'
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return error?.message ?? null
+  }, [])
+
+  const signUp = useCallback(async (email: string, password: string) => {
+    if (!supabase) return 'Supabase is not configured.'
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: `${window.location.origin}/app/settings` },
+    })
+    return error?.message ?? null
+  }, [])
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    if (!supabase) return 'Supabase is not configured.'
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/app/settings?recovery=1`,
+    })
+    return error?.message ?? null
+  }, [])
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabase) return 'Supabase is not configured.'
+    const { error } = await supabase.auth.updateUser({ password })
     return error?.message ?? null
   }, [])
 
@@ -297,13 +352,18 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     user,
     session,
     status,
+    realtimeConnected,
     lastSyncedAt,
     signIn,
+    signInWithPassword,
+    signUp,
+    requestPasswordReset,
+    updatePassword,
     signOut,
     syncNow,
     syncChecklist,
     deleteCloudData,
-  }), [user, session, status, lastSyncedAt, signIn, signOut, syncNow, syncChecklist, deleteCloudData])
+  }), [user, session, status, realtimeConnected, lastSyncedAt, signIn, signInWithPassword, signUp, requestPasswordReset, updatePassword, signOut, syncNow, syncChecklist, deleteCloudData])
 
   return <SupabaseContext.Provider value={value}>{children}</SupabaseContext.Provider>
 }

@@ -1,53 +1,40 @@
-# FrostGuard Final Feature Audit
+# FrostGuard AI Final Feature Audit
 
-## Problems discovered
-- The map previously contained no real facility search and did not expose map-city changes.
-- Some actions were visual-only, including notifications and incident status controls.
-- Custom checklist items could be deleted but not edited.
-- Map Leaflet resizing depended on navigation and could remain stale.
-- Facility APIs could repeat requests while dragging and lacked a manual search flow.
-- Precise GPS coordinates needed to remain separate from the selected city.
+## Release status
+- Production: https://frostguard-ai.vercel.app
+- Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
+- Last previously deployed commit: `bac960306197d24a1d3e0ce260c8f838620b9f22`
+- GitHub Actions for that commit: passed (run `47857161250`).
+- The current authentication UI changes are local and have not yet been pushed or deployed.
 
-## Problems fixed
-- Replaced the placeholder facility panel with real Leaflet map markers and manual Overpass facility search.
-- Added category filters, radius selection, facility details, straight-line distance, external navigation, attribution, loading, empty, and error states.
-- Added city search suggestions, selected-city synchronization, GPS consent, accuracy, retry denial messaging, copy, native share, and clear-location controls.
-- Added Leaflet resize handling and fullscreen/recenter controls.
-- Added editable custom checklist items.
-- Added community incident search, status updates, deletion, and history clearing.
-- Added a functional notification center with unread/read/clear states.
-- Preserved simulation disclaimers and did not add real emergency transmission.
+## Verified in this pass
+- Production Safety Map: a real search rendered 100 facility cards and map markers for Tashkent. Selecting a result showed a facility detail and external directions. The endpoint caps responses at 100; this is not the total number of facilities.
+- Production weather: the dashboard rendered current Tashkent weather. No physical-device GPS test was performed.
+- Current production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92; FCP 1.8 s, LCP 1.8 s, TBT 0 ms, CLS 0. This measures the deployed `bac9603` release.
+- Automated checks after the UI test addition: 12 unit tests passed; 26 Chromium/WebKit browser tests passed and 2 auth UI cases were skipped because Supabase is not configured in the test environment. Typecheck/build passed; `npm audit --omit=dev` reported zero vulnerabilities.
+- Lint completes with existing React effect and dependency warnings.
 
-## Remaining external limitations
-- Supabase two-account Realtime and RLS isolation remain manual verification tasks requiring authorized test accounts or isolated test credentials.
-- Gemini credentials and distributed abuse protection are not configured, so live AI remains disabled.
-- Overpass and Open-Meteo availability depends on public provider capacity and network access.
-- Direct shell-level bounded Overpass queries succeeded through `overpass.openstreetmap.fr`: Tashkent 1511 elements, Samarkand 346, London 1079, and Seoul 1229. The production Vercel endpoint still requires live verification because its provider responses were rejected as outside the requested area.
-- Supabase database-password-only RLS lint and multi-account Realtime browser testing remain pending because no database password or test accounts were available.
-- OSM facility names and operations may be incomplete or outdated.
-- Street and winter-road safety are not verified.
+## Supabase and authentication
+- Existing remote migration `20261207180000_frostguard_core.sql` and public-key connectivity were verified earlier; unauthenticated private-table REST reads returned empty results.
+- Settings now offers email-link sign-in, password sign-in, sign-up, password recovery, password update, sign-out, and guest mode. Email verification behavior remains controlled by Supabase project settings.
+- The authentication UI changes have not been tested with a real account or deployed yet.
+- Authenticated CRUD/persistence, account switching with two accounts, Realtime delivery in two browsers, and RLS isolation remain **unverified** because authorized test accounts were not available.
+- The database schema has private notification, SOS simulation, and community simulation tables. Current notifications are in-memory UI state, and several cloud history paths only upload local snapshots; full read/update/delete round trips across all listed entities are not implemented or verified.
+- `supabase/tests/rls_isolation.sql` contains eight transaction-scoped assertions and rolls back its test data. It has not been run; use a dedicated test database, not production.
+- The app uses Supabase Postgres Changes channels for checklist, plans, plan items, and notifications. Background refresh is also used; polling is not evidence that a Realtime event arrived. Two-browser behavior remains unverified.
+- No service-role key or database password is intended for the browser bundle.
 
-## Supabase backend audit
-- Official `@supabase/supabase-js` client installed.
-- Local guest mode remains functional without public environment variables.
-- Auth context, magic-link sign-in, sign-out, sync status, and data deletion UI were implemented.
-- SQL migration and RLS policies were created for private user tables and realtime publications.
-- The migration was applied remotely and verified in migration history.
-- RLS isolation SQL test exists but was not executed without a dedicated test database.
-- Realtime, authentication, and cloud CRUD are IMPLEMENTED BUT UNVERIFIED.
-- No service-role key or database password is present in frontend or Git files.
+## Location, facilities, and safety
+- Automated browser coverage verifies geolocation denial handling. Physical GPS coordinates, accuracy, permission grant/denial on a real device, clipboard, and location sharing have not been physically verified.
+- The production Safety Map uses OpenStreetMap/Overpass results. Names, completeness, availability, shelter status, and routes are not independently validated.
+- SOS and Community are simulations only; the app does not contact emergency services.
+- Gemini is optional. The offline guide is predefined educational content, not live AI.
 
-## Release verification
-- Supabase migration `20261207180000_frostguard_core.sql` was applied remotely and its migration history was verified.
-- Vercel Production public Supabase URL and publishable-key variables were configured.
-- GitHub repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Production URL: https://frostguard-ai.vercel.app
-- GitHub Actions: the first validated remote CI run passed.
-- Final GitHub Actions run for commit cf954a6 passed.
-- Chromium/WebKit browser suite: 26 tests passed.
-- Live Tashkent and London Open-Meteo smoke requests passed.
-- Live Overpass provider returned 406/timeout from this environment and could not be counted as a successful live facility integration.
-- Production `/api/facilities` live requests now return HTTP 200 bounded results for Tashkent, Samarkand, London, and Seoul. Each 10 km hospital/pharmacy response is capped at 100 elements.
-- The latest Supabase implementation commit `e34e862` passed GitHub Actions.
-- Production Lighthouse: Performance 92, Accessibility 94, Best Practices 100, SEO 92.
-- Production API `/api/assistant`: HTTP status endpoint reports `disabled`, with `live=false`.
+## Remaining manual verification
+1. Create two dedicated accounts in the official Supabase Dashboard without sharing passwords in chat.
+2. Verify sign-up/email verification, password and link sign-in, reset/recovery, sign-out/account switch, and consented cloud CRUD.
+3. Use two browser profiles to verify actual checklist/plan Realtime inserts, updates, deletes, reconnects, and offline behavior.
+4. Run the RLS SQL file against a dedicated test database and verify both directions of isolation.
+5. Test GPS grant and denial on a physical MacBook/phone; keep precise coordinates private.
+6. Re-run the full checks after the current local changes are committed and deployed.
+7. Record the reviewed production demo and then attach its URL to the Devpost draft.
