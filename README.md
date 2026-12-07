@@ -76,3 +76,8 @@ Public release plan:
 4. Import the repository into Vercel and configure server-only Gemini variables only when credentials and abuse protection are available.
 
 The public AI endpoint remains disabled unless `AI_ENDPOINT_ENABLED=true` and server-side credentials are configured.
+
+## Supabase setup
+FrostGuard supports optional Supabase Cloud Sync. Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, it remains fully usable in local guest mode.
+
+The migration is in `supabase/migrations/20261207180000_frostguard_core.sql`. Remote project linking and migration require an authenticated Supabase CLI access token. Never commit service-role keys or database passwords.

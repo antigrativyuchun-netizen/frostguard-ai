@@ -141,18 +141,15 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
     setFacilityError('')
     setSelectedFacility(null)
     try {
-      const filters = categories.map(category => {
-        if (category === 'pharmacy') return 'node["amenity"="pharmacy"]'
-        if (category === 'hospital') return 'node["amenity"="hospital"]'
-        if (category === 'clinic') return 'node["amenity"="clinic"]'
-        if (category === 'fire_station') return 'node["amenity"="fire_station"]'
-        return 'node["amenity"="police"]'
-      }).join(';')
-      const queryText = `[out:json][timeout:18];(${filters}(around:${meterRadius},${referencePoint[0]},${referencePoint[1]}););out center tags;`
-      const response = await fetch('https://overpass-api.de/api/interpreter', {
+      const response = await fetch('/api/facilities', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: `data=${encodeURIComponent(queryText)}`,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          latitude: referencePoint[0],
+          longitude: referencePoint[1],
+          radiusKm,
+          categories,
+        }),
         signal: controller.signal,
       })
       if (!response.ok) throw new Error(response.status === 429 ? 'Rate limited by the public facility provider.' : 'Facility provider is unavailable.')

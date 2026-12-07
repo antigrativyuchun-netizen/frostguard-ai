@@ -1929,6 +1929,35 @@ button {
     }
 }
 
+.cloud-settings dl {
+    margin: 12px 0
+}
+
+.cloud-auth {
+    display: flex;
+    flex-direction: column;
+    gap: 10px
+}
+
+.cloud-auth label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.cloud-auth input {
+    height: 44px;
+    padding: 0 10px
+}
+
+.cloud-actions {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0
+}
+
 .onboarding-backdrop {
     position: fixed;
     inset: 0;

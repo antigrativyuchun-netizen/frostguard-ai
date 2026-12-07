@@ -24,6 +24,16 @@
 - OSM facility names and operations may be incomplete or outdated.
 - Street and winter-road safety are not verified.
 
+## Supabase backend audit
+- Official `@supabase/supabase-js` client installed.
+- Local guest mode remains functional without public environment variables.
+- Auth context, magic-link sign-in, sign-out, sync status, and data deletion UI were implemented.
+- SQL migration and RLS policies were created for private user tables and realtime publications.
+- Migration is not applied because no Supabase access token/project reference was available.
+- RLS isolation SQL test exists but was not executed without a dedicated test database.
+- Realtime, authentication, and cloud CRUD are IMPLEMENTED BUT UNVERIFIED.
+- No service-role key or database password is present in frontend or Git files.
+
 ## Release verification
 - GitHub repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
 - Production URL: https://frostguard-ai.vercel.app

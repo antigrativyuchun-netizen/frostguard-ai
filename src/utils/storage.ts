@@ -5,6 +5,8 @@ export const KEYS = {
   incidents: 'frostguard.incidents.v1',
   chat: 'frostguard.chat.v1',
   plan: 'frostguard.plan.v1',
+  lastSync: 'frostguard.last-sync.v1',
+  cloudSyncConsent: 'frostguard.cloud-sync-consent.v1',
   onboarding: 'frostguard.onboarding.v1',
 }
 export function loadJson<T>(key: string, fallback: T): T {

@@ -1,0 +1,14 @@
+project_id = "frostguard-ai"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+
+[auth]
+enabled = true
+site_url = "https://frostguard-ai.vercel.app"
+additional_redirect_urls = ["http://localhost:5173/app/settings", "https://frostguard-ai.vercel.app/app/settings"]
