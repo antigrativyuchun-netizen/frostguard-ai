@@ -1,49 +1,60 @@
 # FrostGuard AI Final Feature Audit
 
 ## Release status
-- Production URL: https://frostguard-ai.vercel.app (HTTP 200 in this pass).
+- Production: https://frostguard-ai.vercel.app (HTTP 200).
 - Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Latest pushed `main` commit before this release: `0b79a1c993329adfa110baf0f0ac7f3e870e7654`.
-- GitHub Actions for that commit passed (run `47863024508`).
-- This local release candidate has not yet been pushed or deployed; the old production release remains the only production evidence.
+- Release commit: `c6aa99c7c33d582470fbed388223a5ab278b29a3`.
+- GitHub Actions CI for that commit passed: run `47881686765`.
+- Production served the updated bundle `index-DUfCObAF.js`. The live map exposed the new 3D transition state and the honest “Unnamed facility” fallback.
+- The repo's `docs/screenshots/` still contains automated local captures with mocked providers. Genuine production screenshots from this audit are saved separately in the Copilot session artifacts.
 
-## Local verification in this pass
-- Standalone runtime validation: 7/7 assertions passed, including lint, typecheck, unit tests, Chromium/WebKit E2E, production build, production dependency audit, and a local HTTP 200 probe. Result: `.tsupgrader/runtime-validation/standalone-result.json`.
-- Unit tests: 23 passed.
-- Chromium/WebKit E2E: 32 passed; 2 Supabase-auth cases skipped because Supabase is not configured in the local test environment. Weather, geocoding, and facility results are mocked in this suite.
-- `npm run lint`, `npm run typecheck`, `npm run build`, and `npm audit --omit=dev` passed; the dependency audit reported zero production vulnerabilities. Lint still reports React warnings.
-- The production build reports intentionally deferred heavy integrations: MapLibre 3D (1,097.73 KB), WebLLM library (5,908.40 KB) and worker (6,124.85 KB). The app shell is 520.10 KB, WeatherCharts 432.83 KB, and the 2D Safety Map 170.22 KB. The 3D map and charts are lazy loaded; WebLLM is not loaded until the user consents and starts local generation. These warnings have not been hidden by increasing the warning limit.
-- The overview forecast’s duplicate degree symbol was corrected and has a browser regression assertion.
-- The screenshots under `docs/screenshots/` are local Playwright captures with mocked services. They are not production evidence.
+## Final automated checks
+- `npm run lint`: passed with existing React/React Hooks warnings.
+- `npm run typecheck`: passed.
+- `npm run test`: 23 tests passed.
+- `npm run test:e2e -- --project=chromium --project=webkit`: 38 passed, 2 auth cases skipped because local Supabase test credentials/configuration are unavailable.
+- `npm run build`: passed. Vite still warns about large optional chunks; MapLibre and charts are lazy-loaded, while WebLLM assets are deferred until explicit user consent.
+- `npm audit --omit=dev`: 0 production vulnerabilities.
+- E2E weather, geocoding, and facility services are mocked. These results are not live-provider tests.
 
-## Supabase and authentication
-- The existing migration and public-key connectivity were verified in an earlier pass. No schema or RLS policy was weakened in this change set.
-- The local implementation scopes app storage by signed-in user, copies supported guest data only after explicit consent, hydrates the account snapshot before syncing, preserves remote records while merging new local-only records, and subscribes to PostgreSQL Changes for checklist, preferences, plans/items, notifications, and private simulation records.
-- Profile display name and selected-city preferences are included in cloud CRUD/hydration; preference coordinates are preserved. Repeated sync requests are coalesced to reduce duplicate plan creation.
-- Real sign-up/email verification, password or link sign-in, recovery, sign-out/account switching, authenticated CRUD, persistence across restart, two-account RLS isolation, and two-browser Realtime remain unverified. No test accounts were created and no credentials were used.
-- Concurrent-edit conflict resolution and offline/reconnect behavior have not been validated against Supabase; do not claim those guarantees.
-- `supabase/tests/rls_isolation.sql` contains eight transaction-scoped assertions and rolls back its fixture data. It has not been run against an isolated test database. Do not run it against production.
-- Do not include service-role keys, database passwords, or test credentials in browser code or chat.
+## Production browser verification
+- Overview and Weather routes rendered the production Tashkent conditions, including a `LIVE` indicator, weather timestamp, next-refresh countdown, and forecast content. A captured assistant response used Open-Meteo forecast data and explicitly stated that it was not an official alert.
+- The live Safety Map displayed 100 facility results and an interactive MapLibre 3D canvas with visible building extrusions, terrain/building coverage disclosure, and public-data attribution. Selecting the public OxyMed listing zoomed the map and showed the facility details and an external directions link. Switching 2D → 3D after a double-click/zoom produced no browser page errors and no Leaflet `_leaflet_pos` error.
+- The public map style logged non-fatal filter warnings, missing-symbol image warnings, and some 404 tile/style requests. Buildings, facility markers, and map controls still rendered; style completeness depends on the external provider.
+- The live list includes unnamed public records. The interface now calls those “Unnamed facility” rather than inventing a name.
+- Overview, Weather, Map 3D, Checklist, Settings, Assistant, and narrow/mobile Overview production screenshots were captured in the session artifacts. They are genuine production-page captures, separate from the mocked repository screenshots.
+- No production browser flow was used to create or alter remote account data.
 
-## Location, weather, facilities, and safety
-- The automatic GPS flow and real physical coordinates have not been tested on a device in this pass. Browser tests cover mocked permission denial only.
-- A direct live Open-Meteo request for London returned 8.5°C, 168 hourly rows, and seven daily rows. The local browser page used cached Tashkent data after its live request was aborted; this does not prove browser-rendered live weather for this release.
-- An earlier production verification reported current Tashkent weather and actual facility cards/markers, selection, and directions. These were not visually re-verified against production in this pass; API success alone does not establish that production markers render.
-- Weather is supplied by Open-Meteo. Facility listings use public OpenStreetMap/Overpass data and may be incomplete or outdated. Availability and route safety are not independently validated.
-- The optional MapLibre 3D mode is implemented and lazy loaded locally but has not been browser-verified.
-- The optional WebLLM Qwen2.5 0.5B mode is consent-gated and lazy loaded. The model was not downloaded or run; availability and generation remain unverified on a supported WebGPU device.
-- SOS and Community are explicitly simulations; no emergency service is contacted. The offline Safety Guide is predefined content, not live AI.
+## Lighthouse and performance
+- The latest measured production Lighthouse run before the map-only follow-up recorded Performance 94, FCP/LCP 2.4 s, Speed Index 2.9 s, TBT 0 ms, and CLS 0.006.
+- That measurement predates `c6aa99c`; it is not represented as a new score for the exact release commit. The practical target of 95 was not met in that measurement.
+- The production build continues to warn about large 3D/WebLLM/chart chunks. The 3D map and charts are deferred; the optional local model is consent-gated. Do not hide these warnings by changing the chunk limit.
 
-## Performance and demo
-- The latest previously reported Lighthouse Performance score is 92; it was not re-measured for the current release candidate. Current local changes have not been deployed.
-- No demonstration video was captured. The English script, matching SRT subtitles, and manual recording guide are in `docs/`. Do not present mocked screenshots as production footage.
-- The Devpost material is a draft and has not been submitted.
+## Supabase, authentication, and security
+- The existing Supabase integration remains optional and Cloud Sync remains opt-in. No production migration was applied, no RLS policy was weakened, no database was reset, and no remote test account was created.
+- Auth controls are present, but successful sign-up, verification, sign-in, recovery, sign-out/account switching, and session persistence have not been verified using a real account.
+- Authenticated CRUD, cloud persistence after restart/sign-out, two-user RLS isolation, two-browser Realtime, offline reconnection, and concurrent-edit conflict behavior remain **unverified**. Do not label polling or local storage as Realtime/cloud persistence.
+- The existing `supabase/tests/rls_isolation.sql` has not been run against an isolated test database. Do not run it against production.
+- To create two authorized test accounts yourself: open Supabase Dashboard for project `oiqychbrogziloccxbzl` → **Authentication** → **Users** → **Add user**. Create two dedicated test addresses using the dashboard's invite/create-user flow; keep email confirmation enabled and complete verification through each mailbox. Do not paste passwords, tokens, or keys into chat. Configure local-only test credentials outside Git, then test in an isolated environment. Remove only the dedicated test records after testing. No users are created by this report.
+
+## Weather, location, facilities, and safety
+- The production Weather page showed Open-Meteo data with a provider timestamp and a 60-second refresh countdown. A separate direct Open-Meteo check previously returned London current/hourly/seven-day data. This does not verify physical GPS coordinates.
+- Physical GPS permission grant, actual device coordinates, accuracy, sharing, clipboard, and denial UX on a MacBook/phone remain **unverified**. The browser suite only covers mocked permission denial.
+- Production map facilities were visually observed as real public OpenStreetMap/Overpass results, including cards and map markers. Earlier production checks also exercised facility selection and external directions. Public data may be incomplete or outdated; availability and route safety are not independently validated.
+- The MapLibre map successfully rendered on production and switched after the transition fix. Terrain/building coverage varies. Leaflet 2D remains available.
+- The Offline Safety Guide is predefined educational content. Weather-aware assistant responses use forecast data; this is not unrestricted generative AI. The optional WebLLM model was not downloaded or tested on a compatible device.
+- SOS and Community remain explicitly labeled simulations and do not contact emergency services.
+
+## Demo and Devpost
+- The English script and matching subtitles are updated for the verified production map and clearly disclose unverified cloud/GPS features.
+- A genuine video has **not yet been recorded**. Use the visible-browser recording steps in [the recording guide](./DEMO_RECORDING_GUIDE.md); do not claim a video exists until reviewed.
+- [The Devpost draft](./DEVPOST_SUBMISSION.md) is prepared but has not been submitted.
+- ChatGPT and GitHub Copilot assistance is disclosed; no participant contributions are invented.
 
 ## Remaining manual actions
-1. In Supabase Dashboard → Authentication → Users, create two dedicated test users and complete email verification; do not share passwords or tokens in chat. No account is created until separately authorized.
-2. With those accounts, verify Auth, consented CRUD, refresh/sign-out persistence, two-browser Realtime, and cross-user RLS in an isolated test environment.
-3. Use a physical MacBook or phone to test GPS permission grant/denial, location label, weather, map synchronization, accuracy, sharing, and clipboard behavior. Keep precise coordinates private.
-4. Visually confirm current production map markers and facility interactions; separately test the local optional 3D mode.
-5. Re-measure Lighthouse on the exact deployed revision and decide whether the large lazy chunks materially affect the experience.
-6. After release, verify the exact deployed commit, Vercel deployment, production UI, and current Lighthouse scores.
-7. Record the reviewed demo video and add its URL to the Devpost draft.
+1. Create two dedicated, verified Supabase users through the official Dashboard steps above. Never weaken verification or RLS.
+2. With those accounts and isolated records, test auth, CRUD, persistence, two-user RLS, and actual two-browser Realtime events.
+3. On a physical MacBook/phone, grant and deny location permission; verify device coordinates, location label, weather, map synchronization, accuracy, share, and clipboard.
+4. If local AI is desired, explicitly consent on a supported WebGPU device and validate the model download/inference. Gemini billing is not needed.
+5. Record/review the demo and update its public link in the Devpost draft.
+6. Re-run Lighthouse on the exact deployed release if a new post-`c6aa99c` score is needed.

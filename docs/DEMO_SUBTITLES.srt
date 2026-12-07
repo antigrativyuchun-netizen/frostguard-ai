@@ -4,19 +4,19 @@ FrostGuard AI helps people prepare for winter with weather context, practical ac
 
 2
 00:00:08,000 --> 00:00:17,000
-The dashboard shows Open-Meteo conditions for a selected city. This is city-based weather, not proof of device GPS.
+The dashboard shows current Open-Meteo conditions for the selected city. This is city-based weather, not proof of physical device GPS.
 
 3
-00:00:17,000 --> 00:00:30,000
-The Safety Map can display public OpenStreetMap facility results as cards and markers. Listings and directions are not guaranteed.
+00:00:17,000 --> 00:00:31,000
+The Safety Map displays public facility results as cards and map markers. Its optional 3D terrain view uses public geographic data; coverage varies. Listings and routes are not guaranteed.
 
 4
-00:00:30,000 --> 00:00:39,000
-A winter checklist, printable preparation plan, and predefined offline guide support practical preparation.
+00:00:31,000 --> 00:00:41,000
+A winter checklist and a predefined offline Safety Guide support practical preparation. Weather answers cite forecast data and are not official alerts.
 
 5
-00:00:39,000 --> 00:00:50,000
-SOS and Community are simulations only; they never contact emergency services. Cloud sync still awaits live two-account testing.
+00:00:41,000 --> 00:00:50,000
+SOS and Community are simulations only; they never contact emergency services. Authenticated cloud sync and cross-account isolation have not yet been verified.
 
 6
 00:00:50,000 --> 00:00:55,000
