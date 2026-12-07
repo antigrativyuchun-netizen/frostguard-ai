@@ -834,8 +834,12 @@ button {
 
 .checklist-layout {
     display: grid;
-    grid-template-columns: 2fr .8fr;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
     gap: 16px
+}
+
+.checklist-layout>* {
+    min-width: 0
 }
 
 .checklist-layout aside {
@@ -847,6 +851,8 @@ button {
 .checklist-toolbar {
     display: flex;
     justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 12px
 }
 

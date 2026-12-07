@@ -194,6 +194,24 @@ test('responsive widths avoid horizontal overflow', async ({ page }) => {
   }
 })
 
+test('checklist sidebar stays within desktop viewport', async ({ page }) => {
+  await page.goto('/app/checklist')
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const layout = await page.evaluate(() => {
+      const sidebar = document.querySelector('.checklist-layout aside')
+      return {
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        sidebarRight: sidebar?.getBoundingClientRect().right ?? Number.POSITIVE_INFINITY,
+        sidebarVisible: Boolean(sidebar?.getClientRects().length),
+      }
+    })
+    expect(layout.overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
+    expect(layout.sidebarVisible, `checklist sidebar hidden at ${width}px`).toBeTruthy()
+    expect(layout.sidebarRight, `checklist sidebar clipped at ${width}px`).toBeLessThanOrEqual(width)
+  }
+})
+
 test('capture representative desktop and mobile screenshots', async ({ page }) => {
   await page.goto('/')
   await page.screenshot({ path: 'docs/screenshots/landing-desktop.png', fullPage: true })
