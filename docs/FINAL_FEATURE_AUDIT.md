@@ -42,5 +42,7 @@
 - Chromium/WebKit browser suite: 26 tests passed.
 - Live Tashkent and London Open-Meteo smoke requests passed.
 - Live Overpass provider returned 406/timeout from this environment and could not be counted as a successful live facility integration.
+- Production `/api/facilities` live request returned HTTP 503 with "The public facility provider timed out." The proxy, validation, timeout, and graceful error path are implemented.
+- The latest Supabase implementation commit `e34e862` passed GitHub Actions.
 - Production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
 - Production API `/api/assistant`: HTTP status endpoint reports `disabled`, with `live=false`.
