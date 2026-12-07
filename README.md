@@ -62,3 +62,14 @@ Import the GitHub repository in Vercel, add server-side Gemini environment varia
 - Optional AI: Google Gemini
 
 Educational use only. Not an official warning or emergency service.
+
+## Release status
+The project is ready for local and Vercel review, but no public GitHub repository or Vercel deployment is created until explicitly approved.
+
+Public release plan:
+1. Create GitHub repository `frostguard-ai` as public with the current active GitHub account.
+2. Configure the remote and push the existing `main` branch without rewriting history.
+3. Verify GitHub Actions.
+4. Import the repository into Vercel and configure server-only Gemini variables only when credentials and abuse protection are available.
+
+The public AI endpoint remains disabled unless `AI_ENDPOINT_ENABLED=true` and server-side credentials are configured.

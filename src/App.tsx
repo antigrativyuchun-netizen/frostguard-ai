@@ -19,6 +19,7 @@ const WeatherCharts = lazy(() => import('./components/charts/WeatherCharts'))
 type Prefs = { theme: Theme; unit: Unit; reduced: boolean; city: City }
 const defaultPrefs: Prefs = { theme: 'dark', unit: 'celsius', reduced: false, city: DEFAULT_CITY }
 
+
 function usePrefs() {
   const [prefs, setPrefs] = useState<Prefs>(() => ({ ...defaultPrefs, ...loadJson(KEYS.prefs, {}) }))
   useEffect(() => saveJson(KEYS.prefs, prefs), [prefs])
@@ -44,6 +45,7 @@ function AppShell() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [showOnboarding, setShowOnboarding] = useState(() => loadJson<boolean>(KEYS.onboarding, false) !== true)
   const [onboardingStep, setOnboardingStep] = useState(0)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const weatherController = useRef<AbortController | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -65,10 +67,11 @@ function AppShell() {
     const controller = new AbortController()
     weatherController.current = controller
     const timeout = window.setTimeout(() => controller.abort(), 12_000)
-    fetchWeather(prefs.city, controller.signal).then(w => { if (active) setWeather(w) }).catch(error => {
-      if (active && !(error instanceof DOMException && error.name === 'AbortError')) {
-        setWeather(current => current?.city.name === prefs.city.name ? current : demoWeather(prefs.city))
-      }
+    fetchWeather(prefs.city, controller.signal).then(w => { if (active) setWeather(w) }).catch(() => {
+      if (!active) return
+      setWeather(current => current?.city.name === prefs.city.name
+        ? current
+        : demoWeather(prefs.city))
     }).finally(() => { if (active) setLoadingWeather(false); window.clearTimeout(timeout) })
     return () => { active = false; controller.abort(); window.clearTimeout(timeout) }
   }, [prefs.city, refreshKey])
@@ -83,6 +86,8 @@ function AppShell() {
   }, [cityQuery])
 
   const selectCity = (city: City) => {
+    const cached = getCachedWeather()
+    setWeather(cached?.city.name === city.name ? cached : null)
     setPrefs(p => ({ ...p, city }))
     setCityQuery('')
     setCityResults([])
@@ -133,11 +138,12 @@ function AppShell() {
           </div>
           <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{weather?.city.name ?? prefs.city.name}</button>
           <div className="top-actions">
-            <button className="icon-btn" title="Notifications"><Bell /></button>
+            <button className="icon-btn" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell /></button>
             <button className="icon-btn" title="Theme" onClick={() => setPrefs(p => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}>{prefs.theme === 'dark' ? <Sun /> : <Moon />}</button>
             <button className="icon-btn" title="Settings" onClick={() => navigate('/app/settings')}><Settings /></button>
           </div>
         </header>
+        {notificationsOpen && <div className="notification-panel" role="region" aria-label="Notifications"><div className="card-head"><div><span>NOTIFICATIONS</span><h3>Winter readiness</h3></div><button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></div><p>{weather?.demo ? 'Demonstration weather is shown. Verify conditions with official local sources.' : weather?.cached ? 'Weather is cached. Refresh for the latest available conditions.' : 'Weather status is connected to the latest available forecast.'}</p><button className="secondary-btn" onClick={() => { setNotificationsOpen(false); navigate('/app/weather') }}>Review weather</button></div>}
         <div className="content">
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
@@ -231,7 +237,7 @@ function Landing() {
     <nav className="landing-nav"><Logo /><div><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><button className="primary-btn" onClick={() => navigate('/app')}>Open app</button></div></nav>
     <header className="hero">
       <div className="hero-copy"><span className="winter-pill"><CloudSnow /> WINTER SAFETY INTELLIGENCE</span><h1>Winter is unpredictable.<br /><em>Your safety shouldn't be.</em></h1><p>Weather intelligence, practical preparedness, and emergency simulations—designed to help you stay warm, aware, and safe.</p><div className="hero-actions"><button className="primary-btn" onClick={() => navigate('/app')}>Get Started <ChevronRight /></button><a className="secondary-btn" href="#features">Explore Features</a></div></div>
-      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>ILLUSTRATIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Tashkent, Uzbekistan</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Illustrative educational estimate</span></div></div><div className="preview-chart"><Suspense fallback={<div />}><WeatherCharts variant="bar" data={[2, 4, 3, 5, 4, 6, 7].map((v, i) => ({ v, i }))} dataKey="v" /></Suspense></div></div></div>
+      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>ILLUSTRATIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Tashkent, Uzbekistan</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Illustrative educational estimate</span></div></div><div className="preview-chart preview-bars" aria-label="Illustrative temperature chart"><span style={{ height: '34%' }} /><span style={{ height: '58%' }} /><span style={{ height: '48%' }} /><span style={{ height: '72%' }} /><span style={{ height: '62%' }} /><span style={{ height: '82%' }} /><span style={{ height: '92%' }} /></div></div></div>
     </header>
     <section className="feature-band" id="features"><p>Built for winter readiness</p><div><article><Shield /><h3>Know the risks</h3><span>Transparent weather risk estimates</span></article><article><Check /><h3>Prepare with confidence</h3><span>Actionable safety checklists</span></article><article><Map /><h3>Explore safely</h3><span>Consent-based location tools</span></article><article><MessageCircle /><h3>Get guidance</h3><span>Educational offline safety assistant</span></article></div></section>
     <section className="how-section" id="how"><p className="eyebrow">HOW IT WORKS</p><h2>Three steps toward better winter readiness</h2><div><article><b>01</b><h3>Check conditions</h3><p>View live weather and a clearly labeled educational risk estimate.</p></article><article><b>02</b><h3>Prepare essentials</h3><p>Track home, travel, vehicle, and family preparedness tasks.</p></article><article><b>03</b><h3>Practice calmly</h3><p>Use clearly identified simulations to understand response planning.</p></article></div></section>
