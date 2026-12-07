@@ -111,8 +111,13 @@ test('settings expose secure Supabase authentication options when configured', a
     'Forgot password',
   ])
   await authentication.selectOption('signup')
+  const cloudConsent = page.getByLabel(/Enable Cloud Sync and upload my existing guest data/)
+  await expect(cloudConsent).not.toBeChecked()
+  await page.getByLabel('Email address').fill('preview@example.test')
   await expect(page.getByLabel('Password')).toBeVisible()
+  await page.getByLabel('Password').fill('not-a-real-password')
   await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled()
   await authentication.selectOption('reset')
   await expect(page.getByRole('button', { name: 'Send recovery link' })).toBeVisible()
 })

@@ -10,6 +10,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [status, setStatus] = useState<CloudStatus>(supabaseConfigured ? 'connecting' : 'local')
   const [realtimeConnected, setRealtimeConnected] = useState(false)
+  const [cloudSyncEnabled, setCloudSyncEnabled] = useState(() => loadJson<boolean>(KEYS.cloudSyncConsent, false))
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => loadJson<number | null>(KEYS.lastSync, null))
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null)
   const realtimeConnectedRef = useRef(false)
@@ -40,7 +41,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   const syncChecklist = useCallback(async (
     items: Array<{ id: string; category: string; title: string; done: boolean; custom?: boolean }>,
   ) => {
-    if (!supabase || !user || loadJson<boolean>(KEYS.cloudSyncConsent, false) !== true) return
+    if (!supabase || !user || !cloudSyncEnabled) return
     setStatus('syncing')
     try {
       const { error: upsertError } = await supabase.from('checklist_items').upsert(items.map(item => ({
@@ -76,11 +77,11 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     } catch {
       setStatus('sync_failed')
     }
-  }, [applyCloudChecklist, user])
+  }, [applyCloudChecklist, cloudSyncEnabled, user])
 
   const syncNow = useCallback(async () => {
     if (!supabase || !user) return
-    if (loadJson<boolean>(KEYS.cloudSyncConsent, false) !== true) return
+    if (!cloudSyncEnabled) return
     setStatus('syncing')
     try {
       const preferences = loadJson<unknown>(KEYS.prefs, null)
@@ -201,7 +202,12 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     } catch {
       setStatus('sync_failed')
     }
-  }, [user])
+  }, [cloudSyncEnabled, user])
+
+  const updateCloudSyncConsent = useCallback((enabled: boolean) => {
+    saveJson(KEYS.cloudSyncConsent, enabled)
+    setCloudSyncEnabled(enabled)
+  }, [])
 
   useEffect(() => {
     if (!supabase) return
@@ -213,7 +219,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       realtimeConnectedRef.current = false
       setRealtimeConnected(false)
       setStatus(data.session ? 'offline' : 'local')
-      if (data.session && loadJson<boolean>(KEYS.cloudSyncConsent, false) === true) {
+      if (data.session && cloudSyncEnabled) {
         void syncNow()
       }
     })
@@ -228,12 +234,13 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       active = false
       data.subscription.unsubscribe()
     }
-  }, [syncNow])
+  }, [cloudSyncEnabled, syncNow])
 
   useEffect(() => {
-    if (!supabase || !user) {
+    if (!supabase || !user || !cloudSyncEnabled) {
       channelRef.current?.unsubscribe()
       channelRef.current = null
+      realtimeConnectedRef.current = false
       setRealtimeConnected(false)
       return
     }
@@ -259,7 +266,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       })
     channelRef.current = channel
     return () => { client.removeChannel(channel) }
-  }, [applyCloudChecklist, user, syncNow])
+  }, [applyCloudChecklist, cloudSyncEnabled, user, syncNow])
 
   useEffect(() => {
     const online = () => { if (user) void syncNow() }
@@ -273,13 +280,13 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   }, [user, syncNow])
 
   useEffect(() => {
-    if (!user || loadJson<boolean>(KEYS.cloudSyncConsent, false) !== true) return
+    if (!user || !cloudSyncEnabled) return
     void syncNow()
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') void syncNow()
     }, 15_000)
     return () => window.clearInterval(interval)
-  }, [user, syncNow])
+  }, [cloudSyncEnabled, user, syncNow])
 
   const signIn = useCallback(async (email: string) => {
     if (!supabase) return 'Supabase is not configured.'
@@ -324,11 +331,11 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     if (!supabase) return null
     const { error } = await supabase.auth.signOut()
     if (!error) {
-      saveJson(KEYS.cloudSyncConsent, false)
+      updateCloudSyncConsent(false)
       setStatus('local')
     }
     return error?.message ?? null
-  }, [])
+  }, [updateCloudSyncConsent])
 
   const deleteCloudData = useCallback(async () => {
     if (!supabase || !user) return 'No authenticated Supabase account.'
@@ -353,7 +360,9 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     session,
     status,
     realtimeConnected,
+    cloudSyncEnabled,
     lastSyncedAt,
+    updateCloudSyncConsent,
     signIn,
     signInWithPassword,
     signUp,
@@ -363,7 +372,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     syncNow,
     syncChecklist,
     deleteCloudData,
-  }), [user, session, status, realtimeConnected, lastSyncedAt, signIn, signInWithPassword, signUp, requestPasswordReset, updatePassword, signOut, syncNow, syncChecklist, deleteCloudData])
+  }), [user, session, status, realtimeConnected, cloudSyncEnabled, lastSyncedAt, updateCloudSyncConsent, signIn, signInWithPassword, signUp, requestPasswordReset, updatePassword, signOut, syncNow, syncChecklist, deleteCloudData])
 
   return <SupabaseContext.Provider value={value}>{children}</SupabaseContext.Provider>
 }

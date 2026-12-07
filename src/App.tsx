@@ -563,7 +563,6 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
   const [password, setPassword] = useState('')
   const [recoveryPassword, setRecoveryPassword] = useState('')
   const [authMessage, setAuthMessage] = useState('')
-  const [migrationConsent, setMigrationConsent] = useState(false)
   const [authMode, setAuthMode] = useState<'link' | 'signin' | 'signup' | 'reset' | 'recovery'>(() =>
     new URLSearchParams(window.location.search).has('recovery') ? 'recovery' : 'link',
   )
@@ -572,7 +571,6 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
     setAuthBusy(true)
     setAuthMessage('')
     try {
-      if (migrationConsent) saveJson(KEYS.cloudSyncConsent, true)
       const error = authMode === 'signup'
         ? await cloud.signUp(email.trim(), password)
         : authMode === 'signin'
@@ -609,7 +607,8 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
     }
   }
   const clear = () => { if (confirm('Clear locally stored FrostGuard data?')) { const theme = prefs.theme; localStorage.clear(); setPrefs({ ...defaultPrefs, theme }); window.location.href = '/app' } }
-  const cloudStatusLabel = cloud.status === 'local' ? 'Guest Mode'
+  const cloudStatusLabel = cloud.user && !cloud.cloudSyncEnabled ? 'Cloud Sync off'
+    : cloud.status === 'local' ? 'Guest Mode'
     : cloud.status === 'connecting' ? 'Connecting'
     : cloud.status === 'live' ? 'Connected · Live Sync'
     : cloud.status === 'syncing' ? 'Syncing'
@@ -637,8 +636,8 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
         </label>
         <label>Email address<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
         {(authMode === 'signin' || authMode === 'signup') && <label>Password<input type="password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>}
-        <label className="checkbox"><input type="checkbox" checked={migrationConsent} onChange={e => setMigrationConsent(e.target.checked)} /><span>Upload my checklist, preferences, and locally saved plans to this account.</span></label>
-        <button className="primary-btn" disabled={authBusy || !email.trim() || ((authMode === 'signin' || authMode === 'signup') && !password) || (authMode !== 'reset' && !migrationConsent)} onClick={() => void authenticate()}>
+        <label className="checkbox"><input type="checkbox" checked={cloud.cloudSyncEnabled} onChange={e => cloud.updateCloudSyncConsent(e.target.checked)} /><span>Enable Cloud Sync and upload my existing guest data to this account.</span></label>
+        <button className="primary-btn" disabled={authBusy || !email.trim() || ((authMode === 'signin' || authMode === 'signup') && !password)} onClick={() => void authenticate()}>
           {authBusy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : authMode === 'signin' ? 'Sign in' : authMode === 'reset' ? 'Send recovery link' : 'Email me a sign-in link'}
         </button>
         {authMode === 'recovery' && <div>
@@ -653,9 +652,10 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
       </div>}
       {cloud.user && <>
         <p className="small-note">{cloud.user.email}</p>
+        <label className="checkbox"><input type="checkbox" checked={cloud.cloudSyncEnabled} onChange={e => cloud.updateCloudSyncConsent(e.target.checked)} /><span>Enable Cloud Sync for this account. Turning it on uploads locally saved app data.</span></label>
         <div className="cloud-actions">
-          <button className="secondary-btn" onClick={() => void cloud.syncNow()}>Sync now</button>
-          <button className="secondary-btn" onClick={() => void cloud.syncNow()} disabled={cloud.status === 'syncing'}>Retry connection</button>
+          <button className="secondary-btn" onClick={() => void cloud.syncNow()} disabled={!cloud.cloudSyncEnabled}>Sync now</button>
+          <button className="secondary-btn" onClick={() => void cloud.syncNow()} disabled={!cloud.cloudSyncEnabled || cloud.status === 'syncing'}>Retry connection</button>
           <button className="secondary-btn" onClick={async () => { const error = await cloud.signOut(); setAuthMessage(error ?? 'Signed out. Local guest mode remains available.') }}>Sign out</button>
         </div>
         <button className="danger-outline" onClick={async () => { if (confirm('Delete all private cloud data for this account?')) setAuthMessage((await cloud.deleteCloudData()) ?? 'Cloud data deleted.') }}>Delete my cloud data</button>
