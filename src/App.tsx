@@ -286,6 +286,7 @@ type SavedPlan = {
 }
 
 function PlanPage({ weather }: { weather: WeatherData | null }) {
+  const cloud = useSupabaseSync()
   const [saved, setSaved] = useState<SavedPlan | null>(() => loadJson<SavedPlan | null>(KEYS.plan, null))
   const [activity, setActivity] = useState(() => saved?.activity ?? 'Preparing for a winter storm')
   const [items, setItems] = useState<PlanItem[]>(() => saved?.items ?? [])
@@ -325,6 +326,7 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
     }
     setSaved(plan)
     saveJson(KEYS.plan, plan)
+    if (cloud.user) void cloud.syncNow()
   }
   const exportPlan = () => {
     const risk = assessWinterRisk(weather ?? {})
@@ -371,11 +373,23 @@ const checklistSeed = [
 type ChecklistItem = { id: string; category: string; title: string; done: boolean; custom?: boolean }
 function ChecklistPage() {
   const [items, setItems] = useState<ChecklistItem[]>(() => { const saved = loadJson<ChecklistItem[] | null>(KEYS.checklist, null); return saved ?? checklistSeed.map(([category, title], i) => ({ id: String(i), category, title, done: false })) })
+  const cloud = useSupabaseSync()
   const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all')
   const [category, setCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [custom, setCustom] = useState('')
   useEffect(() => saveJson(KEYS.checklist, items), [items])
+  useEffect(() => {
+    if (cloud.user) void cloud.syncChecklist(items)
+  }, [items, cloud.user, cloud.syncChecklist])
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const checklist = (event as CustomEvent<ChecklistItem[]>).detail
+      if (Array.isArray(checklist)) setItems(checklist)
+    }
+    window.addEventListener('frostguard:checklist-sync', receive)
+    return () => window.removeEventListener('frostguard:checklist-sync', receive)
+  }, [])
   const shown = items.filter(i =>
     (filter === 'all' || (filter === 'completed' ? i.done : !i.done)) &&
     (category === 'All' || i.category === category) &&

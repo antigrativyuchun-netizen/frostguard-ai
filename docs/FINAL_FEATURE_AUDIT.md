@@ -19,6 +19,7 @@
 - Preserved simulation disclaimers and did not add real emergency transmission.
 
 ## Remaining external limitations
+- Supabase two-account Realtime and RLS isolation remain manual verification tasks requiring authorized test accounts or isolated test credentials.
 - Gemini credentials and distributed abuse protection are not configured, so live AI remains disabled.
 - Overpass and Open-Meteo availability depends on public provider capacity and network access.
 - Direct shell-level bounded Overpass queries succeeded through `overpass.openstreetmap.fr`: Tashkent 1511 elements, Samarkand 346, London 1079, and Seoul 1229. The production Vercel endpoint still requires live verification because its provider responses were rejected as outside the requested area.
@@ -46,7 +47,7 @@
 - Chromium/WebKit browser suite: 26 tests passed.
 - Live Tashkent and London Open-Meteo smoke requests passed.
 - Live Overpass provider returned 406/timeout from this environment and could not be counted as a successful live facility integration.
-- Production `/api/facilities` live request returned HTTP 503 with "The public facility provider timed out." The proxy, validation, timeout, and graceful error path are implemented.
+- Production `/api/facilities` live requests now return HTTP 200 bounded results for Tashkent, Samarkand, London, and Seoul. Each 10 km hospital/pharmacy response is capped at 100 elements.
 - The latest Supabase implementation commit `e34e862` passed GitHub Actions.
-- Production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
+- Production Lighthouse: Performance 92, Accessibility 94, Best Practices 100, SEO 92.
 - Production API `/api/assistant`: HTTP status endpoint reports `disabled`, with `live=false`.

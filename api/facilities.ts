@@ -9,6 +9,26 @@ const requestSchema = z.object({
 
 const cache = new Map<string, { expires: number; value: unknown }>()
 
+export function buildOverpassQuery(latitude: number, longitude: number, radiusKm: number, categories: string[]) {
+  const validCategories = [...new Set(categories)].filter(category =>
+    ['hospital','clinic','pharmacy','fire_station','police'].includes(category),
+  )
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new Error('Invalid coordinates')
+  }
+  if (!Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 50 || validCategories.length === 0) {
+    throw new Error('Invalid facility search parameters')
+  }
+  const filtersWithSemicolons = validCategories.map(category =>
+    `nwr["amenity"="${category}"](around:${Math.round(radiusKm * 1000)},${latitude},${longitude});`,
+  ).join('')
+  return `[out:json][timeout:10];(${filtersWithSemicolons});out center tags;`
+}
+
+export function haversineKmForTest(latitude1: number, longitude1: number, latitude2: number, longitude2: number) {
+  return haversineKm(latitude1, longitude1, latitude2, longitude2)
+}
+
 function haversineKm(latitude1: number, longitude1: number, latitude2: number, longitude2: number) {
   const toRad = (value: number) => value * Math.PI / 180
   const dLat = toRad(latitude2 - latitude1)
@@ -30,8 +50,7 @@ export default async function handler(req: any, res: any) {
   const cached = cache.get(key)
   if (cached && cached.expires > Date.now()) return res.status(200).json(cached.value)
 
-  const filters = categories.map(category => `nwr["amenity"="${category === 'fire_station' ? 'fire_station' : category === 'police' ? 'police' : category}"]`).join(';')
-  const overpassQuery = `[out:json][timeout:12];(${filters}(around:${Math.round(radiusKm * 1000)},${latitude},${longitude}););out center tags;`
+  const overpassQuery = buildOverpassQuery(latitude, longitude, radiusKm, categories)
   const providers = [
     'https://overpass.openstreetmap.fr/api/interpreter',
     'https://overpass.osm.ch/api/interpreter',
@@ -44,12 +63,15 @@ export default async function handler(req: any, res: any) {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 8_000)
       try {
-        const response = await fetch(`${provider}?data=${encodeURIComponent(overpassQuery)}`, {
-          method: 'GET',
+        const body = new URLSearchParams({ data: overpassQuery })
+        const response = await fetch(provider, {
+          method: 'POST',
           headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
             'Accept': 'application/json',
             'User-Agent': 'FrostGuardAI/1.0 (winter safety preparedness)',
           },
+          body: body.toString(),
           signal: controller.signal,
         })
         if (response.ok) {

@@ -1,4 +1,4 @@
-const CACHE = 'frostguard-shell-v3'
+const CACHE = 'frostguard-shell-v4'
 const SHELL = ['/', '/logo.svg', '/favicon.svg']
 
 self.addEventListener('install', event => {

@@ -12,6 +12,69 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => loadJson<number | null>(KEYS.lastSync, null))
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null)
 
+  const applyCloudChecklist = useCallback(async () => {
+    if (!supabase || !user) return
+    const { data, error } = await supabase
+      .from('checklist_items')
+      .select('id,title,category,completed,is_custom')
+      .eq('user_id', user.id)
+    if (error) {
+      setStatus('sync_failed')
+      return
+    }
+    if (data) {
+      const checklist = data.map(item => ({
+        id: item.id,
+        title: item.title,
+        category: item.category,
+        done: item.completed,
+        custom: item.is_custom,
+      }))
+      saveJson(KEYS.checklist, checklist)
+      window.dispatchEvent(new CustomEvent('frostguard:checklist-sync', { detail: checklist }))
+    }
+  }, [user])
+
+  const syncChecklist = useCallback(async (
+    items: Array<{ id: string; category: string; title: string; done: boolean; custom?: boolean }>,
+  ) => {
+    if (!supabase || !user || loadJson<boolean>(KEYS.cloudSyncConsent, false) !== true) return
+    setStatus('syncing')
+    try {
+      const { error: upsertError } = await supabase.from('checklist_items').upsert(items.map(item => ({
+        id: item.id,
+        user_id: user.id,
+        title: item.title,
+        category: item.category,
+        completed: item.done,
+        is_custom: Boolean(item.custom),
+        updated_at: new Date().toISOString(),
+      })), { onConflict: 'id' })
+      if (upsertError) throw upsertError
+      const { data: remoteItems } = await supabase
+        .from('checklist_items')
+        .select('id')
+        .eq('user_id', user.id)
+      const localIds = new Set(items.map(item => item.id))
+      const removedIds = (remoteItems ?? []).map(item => item.id).filter(id => !localIds.has(id))
+      if (removedIds.length) {
+        const { error: deleteError } = await supabase
+          .from('checklist_items')
+          .delete()
+          .in('id', removedIds)
+          .eq('user_id', user.id)
+        if (deleteError) throw deleteError
+      }
+      await applyCloudChecklist()
+      setStatus(navigator.onLine ? 'live' : 'offline')
+      const now = Date.now()
+      setLastSyncedAt(now)
+      saveJson(KEYS.lastSync, now)
+    } catch {
+      setStatus('sync_failed')
+    }
+  }, [applyCloudChecklist, user])
+
   const syncNow = useCallback(async () => {
     if (!supabase || !user) return
     if (loadJson<boolean>(KEYS.cloudSyncConsent, false) !== true) return
@@ -19,9 +82,13 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     try {
       const preferences = loadJson<unknown>(KEYS.prefs, null)
       if (preferences) {
+        const preferencesRecord = preferences as Record<string, unknown>
         await supabase.from('user_preferences').upsert({
           user_id: user.id,
-          ...((preferences as Record<string, unknown>) ?? {}),
+          theme: preferencesRecord.theme ?? 'dark',
+          temperature_unit: preferencesRecord.unit ?? 'celsius',
+          selected_city: preferencesRecord.city ?? null,
+          reduced_motion: preferencesRecord.reduced ?? false,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id' })
       }
@@ -134,6 +201,9 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       setSession(data.session)
       setUser(data.session?.user ?? null)
       setStatus(data.session ? 'offline' : 'local')
+      if (data.session && loadJson<boolean>(KEYS.cloudSyncConsent, false) === true) {
+        void syncNow()
+      }
     })
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
@@ -144,7 +214,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       active = false
       data.subscription.unsubscribe()
     }
-  }, [])
+  }, [syncNow])
 
   useEffect(() => {
     if (!supabase || !user) {
@@ -154,7 +224,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     }
     const client = supabase
     const channel = client.channel(`frostguard-user-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist_items', filter: `user_id=eq.${user.id}` }, () => void syncNow())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'checklist_items', filter: `user_id=eq.${user.id}` }, () => void applyCloudChecklist())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'preparedness_plans', filter: `user_id=eq.${user.id}` }, () => void syncNow())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'preparedness_plan_items' }, () => void syncNow())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, () => void syncNow())
@@ -164,7 +234,7 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
       })
     channelRef.current = channel
     return () => { client.removeChannel(channel) }
-  }, [user, syncNow])
+  }, [applyCloudChecklist, user, syncNow])
 
   useEffect(() => {
     const online = () => { if (user) void syncNow() }
@@ -231,8 +301,9 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     signIn,
     signOut,
     syncNow,
+    syncChecklist,
     deleteCloudData,
-  }), [user, session, status, lastSyncedAt, signIn, signOut, syncNow, deleteCloudData])
+  }), [user, session, status, lastSyncedAt, signIn, signOut, syncNow, syncChecklist, deleteCloudData])
 
   return <SupabaseContext.Provider value={value}>{children}</SupabaseContext.Provider>
 }

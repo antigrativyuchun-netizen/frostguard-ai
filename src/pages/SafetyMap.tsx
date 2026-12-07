@@ -372,7 +372,10 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
               {facilityError ? <div className="facility-error"><p><AlertCircle /> {facilityError}</p><div className="facility-error-actions"><button className="secondary-btn" onClick={() => void searchFacilities()} disabled={facilityLoading}>Retry search</button><a className="secondary-btn" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(categories[0] ?? 'hospital')}#map=13/${referencePoint[0]}/${referencePoint[1]}`} target="_blank" rel="noreferrer">Open external OpenStreetMap search</a></div></div> : facilityLoading ? <p className="small-note">Searching public OpenStreetMap facility providers…</p> : facilities.length === 0 ? <div className="facility-empty"><MapPin /><p>Use “Search this area” to find nearby public facilities.</p></div> : (
                 <div className="facility-list">
                   {facilities.map(facility => (
-                    <button key={facility.id} onClick={() => setSelectedFacility(facility)}>
+                    <button key={facility.id} onClick={() => {
+                      setSelectedFacility(facility)
+                      mapRef.current?.setView([facility.latitude, facility.longitude], 15)
+                    }}>
                       <span style={{ background: categoryColors[facility.category] }} />
                       <div><b>{facility.name}</b><small>{categoryLabels[facility.category]} · {facility.distanceKm.toFixed(1)} km straight-line</small></div>
                     </button>

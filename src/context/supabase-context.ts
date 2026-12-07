@@ -11,6 +11,7 @@ export type SyncContextValue = {
   signIn: (email: string) => Promise<string | null>
   signOut: () => Promise<string | null>
   syncNow: () => Promise<void>
+  syncChecklist: (items: Array<{ id: string; category: string; title: string; done: boolean; custom?: boolean }>) => Promise<void>
   deleteCloudData: () => Promise<string | null>
 }
 
