@@ -1,0 +1,25 @@
+# FrostGuard Final Feature Audit
+
+## Problems discovered
+- The map previously contained no real facility search and did not expose map-city changes.
+- Some actions were visual-only, including notifications and incident status controls.
+- Custom checklist items could be deleted but not edited.
+- Map Leaflet resizing depended on navigation and could remain stale.
+- Facility APIs could repeat requests while dragging and lacked a manual search flow.
+- Precise GPS coordinates needed to remain separate from the selected city.
+
+## Problems fixed
+- Replaced the placeholder facility panel with real Leaflet map markers and manual Overpass facility search.
+- Added category filters, radius selection, facility details, straight-line distance, external navigation, attribution, loading, empty, and error states.
+- Added city search suggestions, selected-city synchronization, GPS consent, accuracy, retry denial messaging, copy, native share, and clear-location controls.
+- Added Leaflet resize handling and fullscreen/recenter controls.
+- Added editable custom checklist items.
+- Added community incident search, status updates, deletion, and history clearing.
+- Added a functional notification center with unread/read/clear states.
+- Preserved simulation disclaimers and did not add real emergency transmission.
+
+## Remaining external limitations
+- Gemini credentials and distributed abuse protection are not configured, so live AI remains disabled.
+- Overpass and Open-Meteo availability depends on public provider capacity and network access.
+- OSM facility names and operations may be incomplete or outdated.
+- Street and winter-road safety are not verified.

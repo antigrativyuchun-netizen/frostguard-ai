@@ -1573,6 +1573,362 @@ button {
     }
 }
 
+.notification-button {
+    position: relative
+}
+
+.notification-dot {
+    position: absolute;
+    right: 7px;
+    top: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--danger);
+    border: 1px solid var(--card)
+}
+
+.notification-list {
+    display: flex;
+    flex-direction: column
+}
+
+.notification-list>button {
+    display: flex;
+    gap: 9px;
+    width: 100%;
+    background: transparent;
+    border-top: 1px solid var(--border);
+    text-align: left;
+    padding: 11px 2px
+}
+
+.notification-list>button>svg {
+    flex: 0 0 18px;
+    color: var(--primary)
+}
+
+.notification-list>button>div {
+    display: flex;
+    flex-direction: column
+}
+
+.notification-list p,
+.notification-empty p {
+    margin: 3px 0 0
+}
+
+.notification-actions {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: 6px
+}
+
+.notification-empty {
+    min-height: 180px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: var(--muted)
+}
+
+.incident-controls {
+    display: flex;
+    gap: 8px
+}
+
+.incident-controls input,
+.incident-controls select {
+    height: 40px
+}
+
+.incident-row {
+    grid-template-columns: auto 1fr 120px 40px
+}
+
+.incident-row select {
+    height: 36px;
+    padding: 0 8px
+}
+
+.incident-clear {
+    margin-top: 14px
+}
+
+.map-page {
+    min-width: 0
+}
+
+.map-heading {
+    align-items: center
+}
+
+.map-heading .secondary-btn {
+    flex: 0 0 auto
+}
+
+.map-search-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px
+}
+
+.map-city-search {
+    position: relative;
+    flex: 1;
+    max-width: 520px
+}
+
+.map-city-search>svg {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 18px;
+    color: var(--muted)
+}
+
+.map-city-search input {
+    width: 100%;
+    height: 44px;
+    padding: 0 12px 0 40px
+}
+
+.map-search-results {
+    top: 50px
+}
+
+.map-reference {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.facility-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px
+}
+
+.facility-toolbar>button:not(.search-area) {
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--muted);
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap
+}
+
+.facility-toolbar>button.active {
+    color: var(--text);
+    border-color: rgba(56, 189, 248, .55);
+    background: rgba(56, 189, 248, .08)
+}
+
+.facility-toolbar>button>span,
+.facility-list>button>span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%
+}
+
+.facility-toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap
+}
+
+.facility-toolbar select {
+    height: 38px;
+    padding: 0 8px
+}
+
+.search-area {
+    min-height: 38px;
+    margin-left: auto;
+    white-space: nowrap
+}
+
+.real-map-layout {
+    grid-template-columns: minmax(0, 1fr) 300px
+}
+
+.real-map-layout .map-card {
+    position: relative;
+    min-height: 560px
+}
+
+.map-loading,
+.map-tile-error {
+    position: absolute;
+    z-index: 600;
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    padding: 8px 10px;
+    font-size: 12px
+}
+
+.map-tile-error {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #f87171
+}
+
+.facility-marker>div {
+    width: 26px;
+    height: 26px;
+    border: 4px solid white;
+    border-radius: 50%;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .35)
+}
+
+.facility-sidebar {
+    max-height: 560px;
+    overflow: hidden
+}
+
+.facility-list {
+    max-height: 445px;
+    overflow-y: auto;
+    margin-top: 10px
+}
+
+.facility-list>button {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    border-top: 1px solid var(--border);
+    background: transparent;
+    text-align: left;
+    padding: 12px 4px
+}
+
+.facility-list>button>span {
+    flex: 0 0 8px;
+    margin-top: 5px
+}
+
+.facility-list>button>div {
+    display: flex;
+    flex-direction: column
+}
+
+.facility-list small {
+    color: var(--muted);
+    margin-top: 4px
+}
+
+.facility-empty,
+.facility-error {
+    min-height: 220px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: var(--muted)
+}
+
+.facility-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #f87171
+}
+
+.facility-source {
+    border-top: 1px solid var(--border);
+    padding-top: 10px
+}
+
+.facility-detail .secondary-btn {
+    width: 100%;
+    margin-top: 8px
+}
+
+.location-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px
+}
+
+.location-actions button {
+    width: auto
+}
+
+@media(max-width:800px) {
+    .map-heading {
+        align-items: flex-start
+    }
+
+    .map-heading .secondary-btn {
+        font-size: 12px;
+        padding: 0 10px
+    }
+
+    .map-search-row {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .map-city-search {
+        max-width: none
+    }
+
+    .facility-toolbar {
+        margin-right: -8px
+    }
+
+    .search-area {
+        margin-left: 0
+    }
+
+    .real-map-layout {
+        display: block
+    }
+
+    .real-map-layout .map-card {
+        height: 420px;
+        min-height: 420px
+    }
+
+    .facility-sidebar {
+        position: relative;
+        max-height: none;
+        margin-top: 12px
+    }
+
+    .facility-list {
+        max-height: 260px
+    }
+
+    .location-actions {
+        flex-direction: column
+    }
+
+    .location-actions button {
+        width: 100%
+    }
+}
+
 .onboarding-backdrop {
     position: fixed;
     inset: 0;
@@ -1992,6 +2348,386 @@ button {
     }
 
     .plan-actions button {
+        width: 100%
+    }
+}
+
+.notification-button {
+    position: relative
+}
+
+.notification-dot {
+    position: absolute;
+    right: 7px;
+    top: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--danger);
+    border: 1px solid var(--card)
+}
+
+.notification-list {
+    display: flex;
+    flex-direction: column
+}
+
+.notification-list>button {
+    display: flex;
+    gap: 9px;
+    width: 100%;
+    background: transparent;
+    border-top: 1px solid var(--border);
+    text-align: left;
+    padding: 11px 2px
+}
+
+.notification-list>button>svg {
+    flex: 0 0 18px;
+    color: var(--primary)
+}
+
+.notification-list>button>div {
+    display: flex;
+    flex-direction: column
+}
+
+.notification-list p,
+.notification-empty p {
+    margin: 3px 0 0
+}
+
+.notification-actions {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: 6px
+}
+
+.notification-empty {
+    min-height: 180px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: var(--muted)
+}
+
+.incident-controls {
+    display: flex;
+    gap: 8px
+}
+
+.incident-controls input,
+.incident-controls select {
+    height: 40px
+}
+
+.incident-row {
+    grid-template-columns: auto minmax(0,1fr) 120px 40px
+}
+
+.incident-row>div {
+    min-width: 0
+}
+
+.incident-row select {
+    height: 36px;
+    min-width: 0;
+    padding: 0 8px
+}
+
+.incident-clear {
+    margin-top: 14px
+}
+
+.map-page {
+    min-width: 0
+}
+
+.map-heading {
+    align-items: center
+}
+
+.map-heading .secondary-btn {
+    flex: 0 0 auto
+}
+
+.map-search-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px
+}
+
+.map-city-search {
+    position: relative;
+    flex: 1;
+    max-width: 520px
+}
+
+.map-city-search>svg {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 18px;
+    color: var(--muted)
+}
+
+.map-city-search input {
+    width: 100%;
+    height: 44px;
+    padding: 0 12px 0 40px
+}
+
+.map-search-results {
+    top: 50px
+}
+
+.map-reference {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.facility-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px
+}
+
+.facility-toolbar>button:not(.search-area) {
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--muted);
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap
+}
+
+.facility-toolbar>button.active {
+    color: var(--text);
+    border-color: rgba(56,189,248,.55);
+    background: rgba(56,189,248,.08)
+}
+
+.facility-toolbar>button>span,
+.facility-list>button>span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%
+}
+
+.facility-toolbar label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap
+}
+
+.facility-toolbar select {
+    height: 38px;
+    padding: 0 8px
+}
+
+.search-area {
+    min-height: 38px;
+    margin-left: auto;
+    white-space: nowrap
+}
+
+.real-map-layout {
+    grid-template-columns: minmax(0,1fr) 300px
+}
+
+.real-map-layout .map-card {
+    position: relative;
+    min-height: 560px
+}
+
+.map-loading,
+.map-tile-error {
+    position: absolute;
+    z-index: 600;
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    padding: 8px 10px;
+    font-size: 12px
+}
+
+.map-tile-error {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #f87171
+}
+
+.facility-marker>div {
+    width: 26px;
+    height: 26px;
+    border: 4px solid white;
+    border-radius: 50%;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35)
+}
+
+.facility-sidebar {
+    max-height: 560px;
+    overflow: hidden
+}
+
+.facility-list {
+    max-height: 445px;
+    overflow-y: auto;
+    margin-top: 10px
+}
+
+.facility-list>button {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    border-top: 1px solid var(--border);
+    background: transparent;
+    text-align: left;
+    padding: 12px 4px
+}
+
+.facility-list>button>span {
+    flex: 0 0 8px;
+    margin-top: 5px
+}
+
+.facility-list>button>div {
+    display: flex;
+    flex-direction: column
+}
+
+.facility-list small {
+    color: var(--muted);
+    margin-top: 4px
+}
+
+.facility-empty,
+.facility-error {
+    min-height: 220px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: var(--muted)
+}
+
+.facility-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #f87171
+}
+
+.facility-source {
+    border-top: 1px solid var(--border);
+    padding-top: 10px
+}
+
+.facility-detail .secondary-btn {
+    width: 100%;
+    margin-top: 8px
+}
+
+.location-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px
+}
+
+.location-actions button {
+    width: auto
+}
+
+@media(max-width:800px) {
+    .incident-controls {
+        width: 100%;
+        flex-direction: column
+    }
+
+    .incident-controls input,
+    .incident-controls select {
+        width: 100%
+    }
+
+    .incident-row {
+        grid-template-columns: auto minmax(0,1fr) 40px
+    }
+
+    .incident-row select {
+        grid-column: 2;
+        width: 100%
+    }
+
+    .map-heading {
+        align-items: flex-start
+    }
+
+    .map-heading .secondary-btn {
+        font-size: 12px;
+        padding: 0 10px
+    }
+
+    .map-search-row {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .map-city-search {
+        max-width: none
+    }
+
+    .facility-toolbar {
+        margin-right: -8px
+    }
+
+    .search-area {
+        margin-left: 0
+    }
+
+    .real-map-layout {
+        display: block
+    }
+
+    .real-map-layout .map-card {
+        height: 420px;
+        min-height: 420px
+    }
+
+    .facility-sidebar {
+        position: relative;
+        max-height: none;
+        margin-top: 12px
+    }
+
+    .facility-list {
+        max-height: 260px
+    }
+
+    .location-actions {
+        flex-direction: column
+    }
+
+    .location-actions button {
         width: 100%
     }
 }

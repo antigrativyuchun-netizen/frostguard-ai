@@ -46,6 +46,8 @@ function AppShell() {
   const [showOnboarding, setShowOnboarding] = useState(() => loadJson<boolean>(KEYS.onboarding, false) !== true)
   const [onboardingStep, setOnboardingStep] = useState(0)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [notificationsRead, setNotificationsRead] = useState(false)
+  const [notificationsCleared, setNotificationsCleared] = useState(false)
   const weatherController = useRef<AbortController | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -138,12 +140,12 @@ function AppShell() {
           </div>
           <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{weather?.city.name ?? prefs.city.name}</button>
           <div className="top-actions">
-            <button className="icon-btn" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell /></button>
+            <button className="icon-btn notification-button" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell />{!notificationsRead && !notificationsCleared && <span className="notification-dot" />}</button>
             <button className="icon-btn" title="Theme" onClick={() => setPrefs(p => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}>{prefs.theme === 'dark' ? <Sun /> : <Moon />}</button>
             <button className="icon-btn" title="Settings" onClick={() => navigate('/app/settings')}><Settings /></button>
           </div>
         </header>
-        {notificationsOpen && <div className="notification-panel" role="region" aria-label="Notifications"><div className="card-head"><div><span>NOTIFICATIONS</span><h3>Winter readiness</h3></div><button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></div><p>{weather?.demo ? 'Demonstration weather is shown. Verify conditions with official local sources.' : weather?.cached ? 'Weather is cached. Refresh for the latest available conditions.' : 'Weather status is connected to the latest available forecast.'}</p><button className="secondary-btn" onClick={() => { setNotificationsOpen(false); navigate('/app/weather') }}>Review weather</button></div>}
+        {notificationsOpen && <div className="notification-panel" role="region" aria-label="Notifications"><div className="card-head"><div><span>NOTIFICATIONS</span><h3>Winter readiness</h3></div><button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></div>{notificationsCleared ? <div className="notification-empty"><Bell /><p>No notifications</p></div> : <><div className="notification-list"><button onClick={() => setNotificationsRead(true)}><Info /><div><b>Weather status</b><p>{weather?.demo ? 'Demonstration weather is shown. Verify conditions with official local sources.' : weather?.cached ? 'Weather is cached. Refresh for the latest available conditions.' : 'The latest available forecast has been loaded.'}</p></div></button><button onClick={() => { setNotificationsRead(true); navigate('/app/checklist') }}><Check /><div><b>Preparedness checklist</b><p>Review your completion progress and remaining winter tasks.</p></div></button><button onClick={() => { setNotificationsRead(true); navigate('/app/plan') }}><ClipboardList /><div><b>Preparedness plan</b><p>Generate or review a plan for your selected activity and weather.</p></div></button></div><div className="notification-actions"><button className="text-link" onClick={() => setNotificationsRead(true)}>Mark all as read</button><button className="text-link" onClick={() => { setNotificationsRead(true); setNotificationsCleared(true) }}>Clear notifications</button></div></>}</div>}
         <div className="content">
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
@@ -152,7 +154,7 @@ function AppShell() {
                 <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
                 <Route path="checklist" element={<ChecklistPage />} />
                 <Route path="plan" element={<PlanPage weather={weather} />} />
-                <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={weather?.city ?? prefs.city} /></Suspense>} />
+                <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={weather?.city ?? prefs.city} onCityChange={city => setPrefs(current => ({ ...current, city }))} /></Suspense>} />
                 <Route path="assistant" element={<AssistantPage />} />
                 <Route path="sos" element={<SOSPage weather={weather} />} />
                 <Route path="community" element={<CommunityPage />} />
@@ -371,7 +373,7 @@ function ChecklistPage() {
       <div className="progress"><span style={{ width: `${progress}%` }} /></div><p className="progress-label">{progress}% complete · {items.filter(i => i.done).length} of {items.length} tasks</p>
       {shown.length === 0
         ? <div className="checklist-empty"><Check /><h3>No matching tasks</h3><p>Change the filters or add a custom item.</p></div>
-        : shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`${item.done ? 'Uncomplete' : 'Complete'} ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div>{item.custom && <button className="icon-btn delete" aria-label={`Delete ${item.title}`} onClick={() => setItems(v => v.filter(i => i.id !== item.id))}><X /></button>}</div>)}
+        : shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`${item.done ? 'Uncomplete' : 'Complete'} ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div>{item.custom && <><button className="text-link" aria-label={`Edit ${item.title}`} onClick={() => { const next = window.prompt('Edit checklist item', item.title)?.trim(); if (next) setItems(current => current.map(entry => entry.id === item.id ? { ...entry, title: next } : entry)) }}>Edit</button><button className="icon-btn delete" aria-label={`Delete ${item.title}`} onClick={() => setItems(v => v.filter(i => i.id !== item.id))}><X /></button></>}</div>)}
     </article><aside><article className="card"><div className="card-head"><div><span>CATEGORY PROGRESS</span><h3>Your coverage</h3></div></div>{categories.map(c => { const group = items.filter(i => i.category === c); const pct = Math.round(group.filter(i => i.done).length / group.length * 100); return <div className="category-stat" key={c}><div><b>{c}</b><span>{pct}%</span></div><div className="progress"><span style={{ width: `${pct}%` }} /></div></div> })}</article><article className="card recommendation"><Shield /><div><b>Next best action</b><p>{items.find(i => !i.done)?.title ?? 'All essential tasks completed.'}</p></div></article></aside></div>
   </div>
 }
@@ -476,11 +478,26 @@ function CommunityPage() {
   const [incidents, setIncidents] = useState<Incident[]>(() => loadJson<Incident[]>(KEYS.incidents, [{ id: 'demo-1', category: 'Power outage', location: 'Fictional North District', status: 'Simulated', created: new Date(Date.now() - 86400000).toISOString() }, { id: 'demo-2', category: 'Road hazard', location: 'Fictional Central Route', status: 'Monitoring', created: new Date(Date.now() - 172800000).toISOString() }]))
   const [category, setCategory] = useState('All')
   const [location, setLocation] = useState('')
+  const [search, setSearch] = useState('')
   useEffect(() => saveJson(KEYS.incidents, incidents), [incidents])
   const report = () => { if (!location.trim()) return; setIncidents(v => [{ id: crypto.randomUUID(), category, location: location.trim(), status: 'Simulated', created: new Date().toISOString() }, ...v]); setLocation('') }
-  const filtered = incidents.filter(i => category === 'All' || i.category === category)
+  const filtered = incidents.filter(i =>
+    (category === 'All' || i.category === category) &&
+    `${i.category} ${i.location}`.toLowerCase().includes(search.toLowerCase())
+  )
   return <div><div className="page-heading"><div><p className="eyebrow">HACKATHON PROTOTYPE</p><h1>Community Emergency Center</h1></div><span className="demo-badge">SIMULATED DATA</span></div><p className="prototype-notice">This is a local demonstration. Fictional reports are not published to real emergency organizations.</p><div className="community-layout"><article className="card report-card"><div className="card-head"><div><span>DEMO REPORT</span><h3>Add fictional incident</h3></div></div><label>Category<select value={category === 'All' ? 'Power outage' : category} onChange={e => setCategory(e.target.value)}><option>Power outage</option><option>Road hazard</option><option>Extreme cold</option><option>Medical support need</option></select></label><label>Fictional location<input value={location} onChange={e => setLocation(e.target.value)} placeholder="Example: Fictional North District" /></label><button className="primary-btn" onClick={report}>Add simulated report</button></article>
-    <article className="card incident-card"><div className="card-head"><div><span>COMMUNITY OVERVIEW</span><h3>Local simulated incidents</h3></div><select value={category} onChange={e => setCategory(e.target.value)}><option>All</option><option>Power outage</option><option>Road hazard</option><option>Extreme cold</option><option>Medical support need</option></select></div>{filtered.map(i => <div className="incident-row" key={i.id}><span className="demo-tag">DEMO</span><div><b>{i.category}</b><p>{i.location}</p></div><span className="status">{i.status}</span></div>)}</article></div></div>
+    <article className="card incident-card"><div className="card-head"><div><span>COMMUNITY OVERVIEW</span><h3>Local simulated incidents</h3></div><div className="incident-controls"><input aria-label="Search demo incidents" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search demos" /><select value={category} onChange={e => setCategory(e.target.value)}><option>All</option><option>Power outage</option><option>Road hazard</option><option>Extreme cold</option><option>Medical support need</option></select></div></div>
+      {filtered.length === 0 ? <div className="checklist-empty"><Info /><h3>No matching demo incidents</h3><p>Change filters or add a fictional report.</p></div> : filtered.map(i => (
+        <div className="incident-row" key={i.id}>
+          <span className="demo-tag">DEMO</span><div><b>{i.category}</b><p>{i.location}</p></div>
+          <select aria-label={`Status for ${i.location}`} value={i.status} onChange={e => setIncidents(current => current.map(item => item.id === i.id ? { ...item, status: e.target.value } : item))}>
+            <option>Simulated</option><option>Monitoring</option><option>Resolved</option><option>Closed</option>
+          </select>
+          <button className="icon-btn" aria-label={`Delete demo incident ${i.location}`} onClick={() => setIncidents(current => current.filter(item => item.id !== i.id))}><X /></button>
+        </div>
+      ))}
+      {incidents.length > 0 && <button className="danger-outline incident-clear" onClick={() => { if (confirm('Clear all local demo incidents?')) setIncidents([]) }}>Clear simulation history</button>}
+    </article></div></div>
 }
 
 const resources = [

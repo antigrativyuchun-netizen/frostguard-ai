@@ -13,6 +13,7 @@ const weatherResponse = {
 async function mockWeather(page: Page) {
   await page.route('https://api.open-meteo.com/**', route => route.fulfill({ json: weatherResponse }))
   await page.route('https://geocoding-api.open-meteo.com/**', route => route.fulfill({ json: { results: [{ name: 'London', country: 'United Kingdom', admin1: 'England', latitude: 51.5074, longitude: -0.1278, timezone: 'Europe/London' }] } }))
+  await page.route('https://overpass-api.de/**', route => route.fulfill({ json: { elements: [{ id: 1, lat: 51.509, lon: -0.125, tags: { amenity: 'hospital', name: 'Demo Hospital (OSM result)' } }, { id: 2, lat: 51.501, lon: -0.132, tags: { amenity: 'pharmacy', name: 'Demo Pharmacy (OSM result)' } }] } }))
   await page.route('**/api/assistant', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unavailable' }) }))
 }
 
@@ -100,9 +101,11 @@ test('map loads and geolocation denial is handled', async ({ page }) => {
   })
   await page.goto('/app/map')
   await expect(page.locator('.leaflet-container')).toBeVisible()
+  await page.getByRole('button', { name: 'Search this area' }).click()
+  await expect(page.getByText(/result/).first()).toBeVisible()
   await page.getByRole('button', { name: 'Use my location' }).click()
   await page.getByRole('button', { name: 'Allow location' }).click()
-  await expect(page.getByText(/denied|unavailable/i)).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /permission was denied|unavailable/i })).toBeVisible()
 })
 
 test('community simulation and no horizontal overflow on mobile', async ({ page }) => {

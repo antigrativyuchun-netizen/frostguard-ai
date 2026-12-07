@@ -1,38 +1,370 @@
-import { useEffect, useRef, useState } from 'react'
-import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
+import { AlertCircle, LocateFixed, MapPin, Navigation, Search, Share2, X } from 'lucide-react'
 import type { City } from '../types'
+import { searchCities } from '../services/weather.service'
 
-const markerIcon = L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28,28] })
+export type FacilityCategory = 'hospital' | 'clinic' | 'pharmacy' | 'fire_station' | 'police'
+export type Facility = {
+  id: string
+  name: string
+  category: FacilityCategory
+  latitude: number
+  longitude: number
+  distanceKm: number
+  tags: Record<string, string>
+}
+
+const categoryLabels: Record<FacilityCategory, string> = {
+  hospital: 'Hospitals',
+  clinic: 'Clinics',
+  pharmacy: 'Pharmacies',
+  fire_station: 'Fire stations',
+  police: 'Police stations',
+}
+
+const categoryColors: Record<FacilityCategory, string> = {
+  hospital: '#ef4444',
+  clinic: '#8b5cf6',
+  pharmacy: '#22c55e',
+  fire_station: '#f59e0b',
+  police: '#38bdf8',
+}
+
+const facilityCache = new Map<string, Facility[]>()
+
+function distanceKm(a: [number, number], b: [number, number]) {
+  const toRad = (value: number) => value * Math.PI / 180
+  const earthRadiusKm = 6371
+  const dLat = toRad(b[0] - a[0])
+  const dLon = toRad(b[1] - a[1])
+  const lat1 = toRad(a[0])
+  const lat2 = toRad(b[0])
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+}
+
 function Recenter({ city }: { city: City }) {
   const map = useMap()
-  useEffect(() => { map.setView([city.latitude, city.longitude], 11) }, [city, map])
+  useEffect(() => {
+    map.setView([city.latitude, city.longitude], 11)
+  }, [city, map])
   return null
 }
-export default function SafetyMap({ city }: { city: City }) {
-  const [userLocation, setUserLocation] = useState<{latitude:number;longitude:number}|null>(null)
-  const [consentOpen,setConsentOpen]=useState(false)
-  const [message,setMessage]=useState('')
-  const [fullscreen,setFullscreen]=useState(false)
-  const mapRef=useRef<L.Map|null>(null)
+
+function MapResize({ fullscreen }: { fullscreen: boolean }) {
+  const map = useMap()
+  useEffect(() => {
+    const timer = window.setTimeout(() => map.invalidateSize(), 120)
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    const container = map.getContainer()
+    observer.observe(container)
+    return () => {
+      window.clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [map, fullscreen])
+  return null
+}
+
+export default function SafetyMap({ city, onCityChange }: { city: City; onCityChange?: (city: City) => void }) {
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null)
+  const [consentOpen, setConsentOpen] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [message, setMessage] = useState('')
+  const [tileError, setTileError] = useState(false)
+  const [mapLoading, setMapLoading] = useState(true)
+  const [query, setQuery] = useState('')
+  const [cityResults, setCityResults] = useState<City[]>([])
+  const [categories, setCategories] = useState<FacilityCategory[]>(['hospital', 'clinic', 'pharmacy'])
+  const [radiusKm, setRadiusKm] = useState(10)
+  const [facilities, setFacilities] = useState<Facility[]>([])
+  const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null)
+  const [facilityLoading, setFacilityLoading] = useState(false)
+  const [facilityError, setFacilityError] = useState('')
+  const mapRef = useRef<L.Map | null>(null)
+  const facilityController = useRef<AbortController | null>(null)
+
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { setConsentOpen(false); setFullscreen(false) }
+      if (event.key === 'Escape') {
+        setConsentOpen(false)
+        setFullscreen(false)
+        setSelectedFacility(null)
+      }
     }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
   }, [])
+
   useEffect(() => {
-    window.setTimeout(() => mapRef.current?.invalidateSize(), 120)
-  }, [fullscreen])
-  const clearLocation=()=>{setUserLocation(null);setMessage('Browser location cleared.')}
-  const shareLocation=async()=>{if(!userLocation){setConsentOpen(true);return}const url=`https://www.openstreetmap.org/?mlat=${userLocation.latitude}&mlon=${userLocation.longitude}#map=11/${userLocation.latitude}/${userLocation.longitude}`;if(navigator.share){await navigator.share({title:`FrostGuard location`,text:'Location preview',url}).catch(()=>setMessage('Location sharing was cancelled.'))}else{await navigator.clipboard?.writeText(url);setMessage('Location link copied')}}
-  const grant=()=>navigator.geolocation?.getCurrentPosition(pos=>{setUserLocation({latitude:pos.coords.latitude,longitude:pos.coords.longitude});setConsentOpen(false);setMessage('Browser location enabled. Precise coordinates are not stored.')},()=>setMessage('Location permission was denied or unavailable.'),{enableHighAccuracy:false,timeout:10000})
-  const copyLink=async()=>{if(!userLocation){setConsentOpen(true);return}await navigator.clipboard?.writeText(`https://www.openstreetmap.org/?mlat=${userLocation.latitude}&mlon=${userLocation.longitude}#map=11/${userLocation.latitude}/${userLocation.longitude}`);setMessage('Location link copied')}
-  return <div><div className="page-heading"><div><p className="eyebrow">CONSENT-BASED LOCATION</p><h1>Safety map</h1></div><button className="secondary-btn" onClick={()=>setConsentOpen(true)}>Use my location</button></div>
-    <div className="map-layout"><div className={`map-card ${fullscreen?'fullscreen':''}`}><div className="map-toolbar"><button className="icon-btn" onClick={()=>mapRef.current?.setView([city.latitude,city.longitude],11)} aria-label="Recenter map">◎</button><button className="icon-btn" onClick={()=>setFullscreen(v=>!v)} aria-label={fullscreen?'Exit full screen':'Enter full screen'}>{fullscreen?'×':'⛶'}</button></div><MapContainer ref={mapRef} center={[city.latitude,city.longitude]} zoom={11} scrollWheelZoom><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/><Recenter city={city}/><Marker position={[city.latitude,city.longitude]} icon={markerIcon}/>{userLocation&&<Marker position={[userLocation.latitude,userLocation.longitude]} icon={L.divIcon({className:'user-marker',html:'',iconSize:[18,18]})}/>}</MapContainer></div>
-    <aside className="card map-panel"><div className="card-head"><div><span>SELECTED LOCATION</span><h3>{city.name}</h3></div></div><dl><div><dt>Latitude</dt><dd>{city.latitude.toFixed(4)}</dd></div><div><dt>Longitude</dt><dd>{city.longitude.toFixed(4)}</dd></div></dl><p className="small-note">Map routes are not verified for ice or flooding. Consult official road and weather notices.</p><div className="map-actions"><button onClick={copyLink} className="secondary-btn">Copy location link</button><button onClick={shareLocation} className="secondary-btn">Share preview</button>{userLocation&&<button onClick={clearLocation} className="danger-outline">Clear location</button>}</div>{message&&<p className="map-message">{message}</p>}</aside></div>
-    {consentOpen&&<div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><ShieldIcon/><h2>Use your location?</h2><p>Browser geolocation obtains your coordinates and sends them to Open-Meteo and OpenStreetMap only when you use those services. Coordinates are used to center the map and are not permanently stored.</p><div className="modal-actions"><button className="secondary-btn" onClick={()=>setConsentOpen(false)}>Cancel</button><button className="primary-btn" onClick={grant}>Allow location</button></div></div></div>}
-  </div>
+    if (!query.trim()) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      try {
+        setCityResults(await searchCities(query, controller.signal))
+      } catch {
+        if (!controller.signal.aborted) setCityResults([])
+      }
+    }, 350)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
+
+  const referencePoint = useMemo<[number, number]>(
+    () => userLocation ? [userLocation.latitude, userLocation.longitude] : [city.latitude, city.longitude],
+    [city, userLocation],
+  )
+
+  const searchFacilities = async () => {
+    if (!categories.length) {
+      setFacilities([])
+      setFacilityError('Select at least one facility category.')
+      return
+    }
+    facilityController.current?.abort()
+    const controller = new AbortController()
+    facilityController.current = controller
+    const timeout = window.setTimeout(() => controller.abort(), 20_000)
+    const meterRadius = Math.min(50000, radiusKm * 1000)
+    const cacheKey = `${referencePoint[0].toFixed(3)}:${referencePoint[1].toFixed(3)}:${meterRadius}:${categories.join(',')}`
+    if (facilityCache.has(cacheKey)) {
+      setFacilities(facilityCache.get(cacheKey) ?? [])
+      setFacilityError('')
+      setFacilityLoading(false)
+      return
+    }
+    setFacilityLoading(true)
+    setFacilityError('')
+    setSelectedFacility(null)
+    try {
+      const filters = categories.map(category => {
+        if (category === 'pharmacy') return 'node["amenity"="pharmacy"]'
+        if (category === 'hospital') return 'node["amenity"="hospital"]'
+        if (category === 'clinic') return 'node["amenity"="clinic"]'
+        if (category === 'fire_station') return 'node["amenity"="fire_station"]'
+        return 'node["amenity"="police"]'
+      }).join(';')
+      const queryText = `[out:json][timeout:18];(${filters}(around:${meterRadius},${referencePoint[0]},${referencePoint[1]}););out center tags;`
+      const response = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: `data=${encodeURIComponent(queryText)}`,
+        signal: controller.signal,
+      })
+      if (!response.ok) throw new Error(response.status === 429 ? 'Rate limited by the public facility provider.' : 'Facility provider is unavailable.')
+      const data = await response.json()
+      const mapped: Facility[] = (Array.isArray(data.elements) ? data.elements : [])
+        .filter((element: any) => Number.isFinite(element.lat) && Number.isFinite(element.lon))
+        .map((element: any) => {
+          const tags = element.tags ?? {}
+          const category = categories.find(value => {
+            if (value === 'fire_station') return tags.amenity === 'fire_station'
+            if (value === 'police') return tags.amenity === 'police'
+            return tags.amenity === value
+          }) ?? categories[0]
+          return {
+            id: String(element.id),
+            name: tags.name || tags['name:en'] || categoryLabels[category],
+            category,
+            latitude: element.lat,
+            longitude: element.lon,
+            distanceKm: distanceKm(referencePoint, [element.lat, element.lon]),
+            tags,
+          }
+        })
+        .sort((a: Facility, b: Facility) => a.distanceKm - b.distanceKm)
+        .slice(0, 100)
+      facilityCache.set(cacheKey, mapped)
+      setFacilities(mapped)
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setFacilityError(error instanceof Error ? error.message : 'Facility search is unavailable.')
+      }
+    } finally {
+      window.clearTimeout(timeout)
+      if (!controller.signal.aborted) setFacilityLoading(false)
+    }
+  }
+
+  useEffect(() => () => facilityController.current?.abort(), [])
+
+  const grantLocation = () => {
+    if (!navigator.geolocation) {
+      setMessage('Browser geolocation is unavailable.')
+      return
+    }
+    setMessage('Requesting location…')
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setUserLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        })
+        setConsentOpen(false)
+        setMessage(`GPS location acquired. Accuracy approximately ${Math.round(position.coords.accuracy)} m.`)
+        mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 13)
+      },
+      error => {
+        setConsentOpen(false)
+        setMessage(error.code === 1
+          ? 'Location permission was denied. You can retry or continue with the selected city.'
+          : 'Location is unavailable. You can retry or continue with the selected city.')
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    )
+  }
+
+  const clearLocation = () => {
+    setUserLocation(null)
+    setFacilities([])
+    setSelectedFacility(null)
+    setMessage('Browser location cleared.')
+  }
+
+  const copyLocation = async () => {
+    const point = userLocation ? [userLocation.latitude, userLocation.longitude] : [city.latitude, city.longitude]
+    const url = `https://www.openstreetmap.org/?mlat=${point[0]}&mlon=${point[1]}#map=13/${point[0]}/${point[1]}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage('Location link copied.')
+    } catch {
+      setMessage('Unable to copy automatically. Use the selected coordinates instead.')
+    }
+  }
+
+  const shareLocation = async () => {
+    const point = userLocation ? [userLocation.latitude, userLocation.longitude] : [city.latitude, city.longitude]
+    const url = `https://www.openstreetmap.org/?mlat=${point[0]}&mlon=${point[1]}#map=13/${point[0]}/${point[1]}`
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'FrostGuard location preview', text: 'Location preview', url })
+      } catch {
+        setMessage('Location sharing was cancelled.')
+      }
+    } else {
+      await copyLocation()
+    }
+  }
+
+  const selectCityResult = (selected: City) => {
+    onCityChange?.(selected)
+    setQuery('')
+    setCityResults([])
+    setFacilities([])
+    setSelectedFacility(null)
+  }
+
+  const toggleCategory = (category: FacilityCategory) => {
+    setCategories(current => current.includes(category) ? current.filter(value => value !== category) : [...current, category])
+  }
+
+  const facilityIcon = (facility: Facility) => L.divIcon({
+    className: 'facility-marker',
+    html: `<div style="background:${categoryColors[facility.category]}"></div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  })
+
+  return (
+    <div className="map-page">
+      <div className="page-heading map-heading">
+        <div><p className="eyebrow">CONSENT-BASED LOCATION</p><h1>Safety map</h1></div>
+        <button className="secondary-btn" onClick={() => setConsentOpen(true)}><LocateFixed /> Use my location</button>
+      </div>
+      <div className="map-search-row">
+        <div className="map-city-search">
+          <Search />
+          <input aria-label="Search map city" value={query} onChange={event => { setQuery(event.target.value); if (!event.target.value.trim()) setCityResults([]) }} placeholder="Search city or place" />
+          {cityResults.length > 0 && <div className="search-results map-search-results">
+            {cityResults.slice(0, 6).map(result => (
+              <button key={`${result.name}-${result.latitude}-${result.longitude}`} onClick={() => selectCityResult(result)}>
+                <strong>{result.name}</strong><span>{result.admin1 ? `${result.admin1}, ` : ''}{result.country}</span>
+              </button>
+            ))}
+          </div>}
+        </div>
+        <span className="map-reference"><MapPin /> {userLocation ? 'Your GPS location' : city.name}</span>
+      </div>
+      <div className="facility-toolbar" aria-label="Facility filters">
+        {(['hospital', 'clinic', 'pharmacy', 'fire_station', 'police'] as FacilityCategory[]).map(category => (
+          <button key={category} className={categories.includes(category) ? 'active' : ''} onClick={() => toggleCategory(category)}>
+            <span style={{ background: categoryColors[category] }} /> {categoryLabels[category]}
+          </button>
+        ))}
+        <label>Radius<select value={radiusKm} onChange={event => setRadiusKm(Number(event.target.value))}><option value={5}>5 km</option><option value={10}>10 km</option><option value={25}>25 km</option><option value={50}>50 km</option></select></label>
+        <button className="primary-btn search-area" onClick={searchFacilities} disabled={facilityLoading}>Search this area</button>
+      </div>
+      <div className="map-layout real-map-layout">
+        <div className={`map-card ${fullscreen ? 'fullscreen' : ''}`}>
+          {mapLoading && <div className="map-loading">Loading map tiles…</div>}
+          {tileError && <div className="map-tile-error"><AlertCircle /> Map tiles could not be loaded. Check your connection.</div>}
+          <div className="map-toolbar">
+            <button className="icon-btn" onClick={() => mapRef.current?.setView(referencePoint, 11)} aria-label="Recenter map"><LocateFixed /></button>
+            <button className="icon-btn" onClick={() => setFullscreen(value => !value)} aria-label={fullscreen ? 'Exit full screen' : 'Enter full screen'}>{fullscreen ? <X /> : <MapPin />}</button>
+          </div>
+          <MapContainer ref={mapRef} center={[city.latitude, city.longitude]} zoom={11} scrollWheelZoom>
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              eventHandlers={{
+                loading: () => setMapLoading(true),
+                load: () => { setMapLoading(false); setTileError(false) },
+                tileerror: () => setTileError(true),
+              }}
+            />
+            <Recenter city={city} />
+            <MapResize fullscreen={fullscreen} />
+            <Marker position={[city.latitude, city.longitude]} icon={L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28, 28] })}>
+              <Popup><strong>{city.name}</strong><br />Selected city</Popup>
+            </Marker>
+            {userLocation && <Marker position={[userLocation.latitude, userLocation.longitude]} icon={L.divIcon({ className: 'user-marker', html: '', iconSize: [18, 18] })}><Popup>Your GPS location</Popup></Marker>}
+            {facilities.map(facility => (
+              <Marker key={facility.id} position={[facility.latitude, facility.longitude]} icon={facilityIcon(facility)} eventHandlers={{ click: () => setSelectedFacility(facility) }}>
+                <Popup><strong>{facility.name}</strong><br />{categoryLabels[facility.category]}</Popup>
+              </Marker>
+            ))}
+          </MapContainer>
+        </div>
+        <aside className="card facility-sidebar">
+          {selectedFacility ? (
+            <div className="facility-detail">
+              <div className="card-head"><div><span>{categoryLabels[selectedFacility.category]}</span><h3>{selectedFacility.name}</h3></div><button className="icon-btn" aria-label="Close facility details" onClick={() => setSelectedFacility(null)}><X /></button></div>
+              <p><b>{selectedFacility.distanceKm.toFixed(1)} km straight-line distance</b></p>
+              {selectedFacility.tags.addr_full && <p>{selectedFacility.tags.addr_full}</p>}
+              <p className="small-note">OpenStreetMap information may be incomplete or outdated. No availability or emergency-shelter status is verified.</p>
+              <a className="secondary-btn" href={`https://www.google.com/maps/dir/?api=1&destination=${selectedFacility.latitude},${selectedFacility.longitude}`} target="_blank" rel="noreferrer"><Navigation /> Open directions</a>
+              <a className="secondary-btn" href={`https://www.openstreetmap.org/?mlat=${selectedFacility.latitude}&mlon=${selectedFacility.longitude}#map=17/${selectedFacility.latitude}/${selectedFacility.longitude}`} target="_blank" rel="noreferrer">Open in OpenStreetMap</a>
+            </div>
+          ) : (
+            <div>
+              <div className="card-head"><div><span>NEARBY FACILITIES</span><h3>{facilityLoading ? 'Searching…' : `${facilities.length} result${facilities.length === 1 ? '' : 's'}`}</h3></div></div>
+              {facilityError ? <p className="facility-error"><AlertCircle /> {facilityError}</p> : facilityLoading ? <p className="small-note">Searching the public OpenStreetMap facility provider…</p> : facilities.length === 0 ? <div className="facility-empty"><MapPin /><p>Use “Search this area” to find nearby public facilities.</p></div> : (
+                <div className="facility-list">
+                  {facilities.map(facility => (
+                    <button key={facility.id} onClick={() => setSelectedFacility(facility)}>
+                      <span style={{ background: categoryColors[facility.category] }} />
+                      <div><b>{facility.name}</b><small>{categoryLabels[facility.category]} · {facility.distanceKm.toFixed(1)} km straight-line</small></div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="facility-source small-note">Source: OpenStreetMap via Overpass. Straight-line distances are approximate and not driving routes or winter-safety assessments.</p>
+            </div>
+          )}
+        </aside>
+      </div>
+      <div className="map-actions location-actions">
+        <button className="secondary-btn" onClick={copyLocation}>Copy location link</button>
+        <button className="secondary-btn" onClick={shareLocation}><Share2 /> Share location</button>
+        {userLocation && <button className="danger-outline" onClick={clearLocation}>Clear location</button>}
+      </div>
+      {message && <p className="map-message" role="status">{message}</p>}
+      {consentOpen && <div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><h2>Use my location?</h2><p>Browser geolocation will obtain your coordinates to center the map and optionally search nearby facilities. It is used only after this consent and is not permanently stored or sent to Gemini.</p><p className="small-note">OpenStreetMap and Overpass receive the selected reference point only when you run a facility search.</p><div className="modal-actions"><button className="secondary-btn" onClick={() => setConsentOpen(false)}>Cancel</button><button className="primary-btn" onClick={grantLocation}>Allow location</button></div></div></div>}
+    </div>
+  )
 }
-function ShieldIcon(){return <div className="modal-icon">◎</div>}
