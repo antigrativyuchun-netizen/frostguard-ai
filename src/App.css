@@ -299,13 +299,19 @@ button {
     background: rgba(34, 197, 94, .1)
 }
 
-.loading-banner {
-    padding: 10px 14px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    margin-bottom: 14px;
-    color: var(--muted)
+.weather-header-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px
 }
+
+.weather-loading {
+    color: var(--muted);
+    font-size: 11px;
+    white-space: nowrap
+}
+
+
 
 .weather-grid {
     display: grid;

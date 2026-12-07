@@ -55,6 +55,25 @@ test('dashboard, refresh, and unit switching', async ({ page }) => {
   await expect(page.getByText('Celsius')).toBeVisible()
 })
 
+test('weather loading status does not shift Overview cards', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  await page.route('https://api.open-meteo.com/**', async route => {
+    await new Promise(resolve => setTimeout(resolve, 700))
+    await route.fulfill({ json: weatherResponse })
+  })
+  await page.evaluate(() => {
+    localStorage.removeItem('frostguard.weather.v1')
+    localStorage.removeItem('frostguard.weather.v2.41.300_69.240')
+  })
+  await page.goto('/app')
+  await expect(page.locator('.hero-weather [role="status"]')).toHaveText('UPDATING')
+  await expect(page.locator('.loading-banner')).toHaveCount(0)
+  const topWhileLoading = await page.locator('.weather-grid').evaluate(element => element.getBoundingClientRect().top)
+  await expect(page.locator('.hero-weather .weather-header-meta span')).not.toHaveText('UPDATING')
+  const topAfterWeather = await page.locator('.weather-grid').evaluate(element => element.getBoundingClientRect().top)
+  expect(Math.abs(topAfterWeather - topWhileLoading)).toBeLessThanOrEqual(12)
+})
+
 test('city search and live mocked weather', async ({ page }) => {
   await page.goto('/app')
   await page.getByRole('textbox', { name: 'Search city' }).fill('Lon')

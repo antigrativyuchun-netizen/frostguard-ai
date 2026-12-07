@@ -237,7 +237,7 @@ function AppShell() {
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
               <Routes>
-                <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} checkedAt={lastWeatherCheckedAt} nextRefreshAt={nextWeatherRefreshAt} weatherStatus={weatherStatus} unit={unit} convert={conversion} onRefresh={() => void refreshWeather(true)} />} />
+                <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} weatherStatus={weatherStatus} unit={unit} convert={conversion} onRefresh={() => void refreshWeather(true)} />} />
                 <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} checkedAt={lastWeatherCheckedAt} nextRefreshAt={nextWeatherRefreshAt} weatherStatus={weatherStatus} refreshWeather={() => refreshWeather(true)} unit={unit} convert={conversion} />} />
                 <Route path="checklist" element={<ChecklistPage />} />
                 <Route path="plan" element={<PlanPage weather={weather} />} />
@@ -323,7 +323,7 @@ function WeatherStatus({ weather, checkedAt, nextRefreshAt, weatherStatus }: { w
   </div>
 }
 
-function Dashboard({ weather, city, loading, checkedAt, nextRefreshAt, weatherStatus, unit, convert, onRefresh }: { weather: WeatherData | null; city: City; loading: boolean; checkedAt: number | null; nextRefreshAt: number | null; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable'; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
+function Dashboard({ weather, city, loading, weatherStatus, unit, convert, onRefresh }: { weather: WeatherData | null; city: City; loading: boolean; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable'; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
   const navigate = useNavigate()
   const checklist = loadJson<Array<{ done?: boolean }>>(KEYS.checklist, [])
   const completed = checklist.filter(item => item.done).length
@@ -336,13 +336,19 @@ function Dashboard({ weather, city, loading, checkedAt, nextRefreshAt, weatherSt
     : new Date().getHours()
   const greeting = greetingHour < 12 ? 'Good morning' : greetingHour < 18 ? 'Good afternoon' : 'Good evening'
   const CurrentWeatherIcon = weatherIcon(weather?.code ?? 0, weather?.isDay ?? 1)
+  const freshness = loading || weatherStatus === 'updating'
+    ? 'UPDATING'
+    : weather && !weather.cached && weatherStatus === 'live'
+      ? 'LIVE'
+      : weather
+        ? 'CACHED'
+        : weatherStatus === 'offline' ? 'OFFLINE' : 'UNAVAILABLE'
   const riskColor = risk.level === 'Low' ? 'success' : risk.level === 'Moderate' ? 'warning' : risk.level === 'Unknown' ? 'muted' : 'danger'
   return <div className="dashboard">
-    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>{greeting}, stay prepared.</h1></div><div className="heading-actions"><WeatherStatus weather={weather} checkedAt={checkedAt} nextRefreshAt={nextRefreshAt} weatherStatus={weatherStatus} /><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
-    {loading && <div className="loading-banner">Loading live weather…</div>}
+    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>{greeting}, stay prepared.</h1></div><div className="heading-actions"><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
     <section className="weather-grid">
       <article className={`card hero-weather weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
-        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city.name}</h3></div><CurrentWeatherIcon /></div>
+        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city.name}</h3></div><div className="weather-header-meta"><span className={freshness === 'LIVE' ? 'live-badge' : 'demo-badge muted'} role={loading ? 'status' : undefined}>{freshness}</span><CurrentWeatherIcon /></div></div>
         <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherLabel(weather.code) : 'Conditions unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
         <div className="weather-metrics">
           <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div><div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
@@ -410,9 +416,8 @@ function WeatherPage({ weather, loading, checkedAt, nextRefreshAt, weatherStatus
   const chartData = selectedHours.map(hour => ({ time: hour.time.slice(11, 16), value: metricValue(hour) }))
   const ConditionIcon = weatherIcon(weather?.code ?? 0, weather?.isDay ?? 1)
   return <div><div className="page-heading"><div><p className="eyebrow">WEATHER INTELLIGENCE</p><h1>Local winter conditions</h1></div><div className="heading-actions"><WeatherStatus weather={weather} checkedAt={checkedAt} nextRefreshAt={nextRefreshAt} weatherStatus={weatherStatus} /><button className="secondary-btn" onClick={() => void refreshWeather()} disabled={loading}><RefreshCw /> Refresh weather</button></div></div>
-    {loading && <div className="loading-banner">Loading live weather…</div>}
     <article className={`card current-weather-details weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
-      <div className="card-head"><div><span>CURRENT CONDITIONS</span><h3>{weather?.city.name ?? 'Location unavailable'}</h3></div><ConditionIcon /></div>
+      <div className="card-head"><div><span>CURRENT CONDITIONS</span><h3>{weather?.city.name ?? 'Location unavailable'}</h3></div><div className="weather-header-meta">{loading && <span className="weather-loading" role="status">Updating weather…</span>}<ConditionIcon /></div></div>
       <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherLabel(weather.code) : 'Unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
       <div className="weather-metrics">
         <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div>
