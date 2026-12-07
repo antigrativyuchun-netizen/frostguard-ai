@@ -5,6 +5,7 @@ export const KEYS = {
   incidents: 'frostguard.incidents.v1',
   chat: 'frostguard.chat.v1',
   plan: 'frostguard.plan.v1',
+  onboarding: 'frostguard.onboarding.v1',
 }
 export function loadJson<T>(key: string, fallback: T): T {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback } catch { return fallback }

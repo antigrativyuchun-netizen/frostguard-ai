@@ -14,6 +14,7 @@ FrostGuard AI is a responsive winter emergency preparedness application for the 
 - Searchable safety resource library
 - Personalized Winter Preparedness Plan with save, print, and export
 - Lazy-loaded map and chart routes
+- First-time onboarding and PWA application-shell support
 
 ## Local development
 ```bash
@@ -33,6 +34,10 @@ AI_ENDPOINT_ENABLED=false
 
 Never use a `VITE_` prefix for private credentials.
 
+To test the serverless endpoint locally, install the Vercel CLI and run `vercel dev`. Enter server-only Gemini values in Vercel project environment settings or a local Vercel environment. Do not paste secrets into source files or chat.
+
+AI endpoint enablement remains disabled by default. The public endpoint should only be enabled after distributed abuse protection is configured.
+
 ## Validation
 ```bash
 npm run lint
@@ -43,6 +48,8 @@ npm run test:e2e
 ```
 
 The Playwright suite uses mocked weather and Gemini responses and captures representative screenshots under `docs/screenshots/`.
+
+Browser projects cover Chromium and WebKit in the current environment. Firefox browser installation was not launchable in this macOS session due to a temporary-profile environment failure.
 
 ## Vercel
 Import the GitHub repository in Vercel, add server-side Gemini environment variables if desired, and deploy. The app remains usable without a key.

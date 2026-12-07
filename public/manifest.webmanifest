@@ -1,0 +1,13 @@
+{
+  "name": "FrostGuard AI",
+  "short_name": "FrostGuard",
+  "description": "Winter weather intelligence and emergency preparedness.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07111F",
+  "theme_color": "#07111F",
+  "icons": [
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/favicon.svg", "sizes": "64x64", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

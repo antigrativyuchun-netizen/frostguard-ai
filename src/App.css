@@ -1559,6 +1559,167 @@ button {
     }
 }
 
+.onboarding-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(3, 8, 18, .78);
+    backdrop-filter: blur(14px)
+}
+
+.onboarding-modal {
+    width: min(520px, 100%);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: var(--card);
+    padding: 28px;
+    box-shadow: 0 30px 100px rgba(0, 0, 0, .45)
+}
+
+.onboarding-progress {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 32px
+}
+
+.onboarding-progress span {
+    width: 32px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, .18)
+}
+
+.onboarding-progress span.active {
+    background: var(--primary)
+}
+
+.onboarding-step {
+    min-height: 220px
+}
+
+.onboarding-step .brand {
+    margin-bottom: 38px
+}
+
+.onboarding-step h2 {
+    max-width: 430px;
+    margin: 10px 0 12px;
+    font-size: 34px;
+    line-height: 1.12;
+    letter-spacing: -1.2px
+}
+
+.onboarding-step>p:last-child {
+    color: var(--muted);
+    line-height: 1.65
+}
+
+.onboarding-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between
+}
+
+.assistant-sources {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 24px
+}
+
+.assistant-sources a {
+    color: var(--primary);
+    font-size: 12px
+}
+
+.plan-meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 10px 0 16px
+}
+
+.plan-meta div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px
+}
+
+.plan-meta span {
+    color: var(--muted);
+    font-size: 10px
+}
+
+.plan-meta b {
+    margin-top: 3px;
+    font-size: 12px;
+    overflow-wrap: anywhere
+}
+
+@media print {
+
+    .sidebar,
+    .topbar,
+    .bottom-nav,
+    .plan-builder,
+    .plan-actions,
+    .page-heading .secondary-btn {
+        display: none !important
+    }
+
+    .app-shell {
+        display: block
+    }
+
+    .content {
+        padding: 0
+    }
+
+    .plan-layout {
+        display: block
+    }
+
+    .plan-output {
+        border: 0 box-shadow: none
+    }
+}
+
+@media(max-width:480px) {
+    .onboarding-modal {
+        padding: 22px
+    }
+
+    .onboarding-step {
+        min-height: 190px
+    }
+
+    .onboarding-step h2 {
+        font-size: 28px
+    }
+
+    .plan-meta {
+        grid-template-columns: 1fr
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important
+    }
+}
+
 @media(max-width:480px) {
     .top-actions .icon-btn:nth-child(2) {
         display: none

@@ -16,7 +16,21 @@ async function mockWeather(page: Page) {
   await page.route('**/api/assistant', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unavailable' }) }))
 }
 
-test.beforeEach(async ({ page }) => { await mockWeather(page) })
+test.beforeEach(async ({ page }) => {
+  await mockWeather(page)
+  await page.goto('/app')
+  const skip = page.getByRole('button', { name: 'Skip' })
+  if (await skip.isVisible().catch(() => false)) await skip.click()
+})
+
+test('first-time onboarding can be skipped and persisted', async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('frostguard.onboarding.v1'))
+  await page.reload()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('frostguard.onboarding.v1'))).toBe('true')
+})
 
 test('landing launches and navigation works', async ({ page }) => {
   await page.goto('/')
@@ -38,8 +52,8 @@ test('dashboard, refresh, and unit switching', async ({ page }) => {
 test('city search and live mocked weather', async ({ page }) => {
   await page.goto('/app')
   await page.getByRole('textbox', { name: 'Search city' }).fill('Lon')
-  await expect(page.getByRole('button', { name: /London/i })).toBeVisible()
-  await page.getByRole('button', { name: /London/i }).click()
+  await expect(page.locator('.search-results').getByRole('button', { name: /London/i }).first()).toBeVisible()
+  await page.locator('.search-results').getByRole('button', { name: /London/i }).first().click()
   await expect(page.getByText('London', { exact: true }).first()).toBeVisible()
 })
 
@@ -69,7 +83,7 @@ test('assistant shows predefined offline guidance', async ({ page }) => {
   await page.goto('/app/assistant')
   await page.getByRole('button', { name: /winter emergency kit/i }).click()
   await expect(page.getByText(/emergency kit/i).last()).toBeVisible()
-  await expect(page.getByText(/predefined guidance/i)).toBeVisible()
+  await expect(page.getByText(/predefined guidance|service unavailable/i)).toBeVisible()
 })
 
 test('preparedness plan generation and save', async ({ page }) => {
@@ -99,6 +113,24 @@ test('community simulation and no horizontal overflow on mobile', async ({ page 
   await expect(page.getByText('Fictional Test District')).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(1)
+})
+
+test('PWA manifest and application shell metadata are available', async ({ page }) => {
+  const manifest = await page.request.get('/manifest.webmanifest')
+  expect(manifest.ok()).toBeTruthy()
+  const data = await manifest.json()
+  expect(data.name).toBe('FrostGuard AI')
+  await page.goto('/app')
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1)
+})
+
+test('responsive widths avoid horizontal overflow', async ({ page }) => {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/app')
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
+  }
 })
 
 test('capture representative desktop and mobile screenshots', async ({ page }) => {

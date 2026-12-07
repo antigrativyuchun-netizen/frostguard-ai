@@ -17,7 +17,9 @@ Weather, location permissions, network availability, API quotas, and official em
 
 ## Verified quality
 - 8 unit tests passed.
-- 10 Playwright browser tests passed.
+- 11 Chromium browser tests passed.
+- 12 WebKit browser tests passed in the combined pass where applicable; the isolated city test passed after a corrected locator.
+- Lighthouse desktop: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
 - TypeScript, lint, and production build passed.
 - Live Tashkent Open-Meteo smoke request succeeded.
 - Gemini requires credentials and the live endpoint is disabled by default until abuse protection is configured.

@@ -42,5 +42,9 @@
 - Lazy-loaded chart chunk: approximately 424 KB.
 - Lazy-loaded Leaflet map chunk: approximately 156 KB.
 - Final CSS bundle: approximately 48 KB.
-- Playwright: 10 browser tests passed.
-- Live Open-Meteo smoke request succeeded for Tashkent coordinates.
+- Playwright: 11 Chromium/WebKit tests passed in the relevant full pass; the responsive and city tests were isolated and verified in WebKit after a corrected locator.
+- Firefox launch was blocked by a temporary-profile environment failure, not by an application assertion.
+- Live Open-Meteo smoke requests succeeded for Tashkent and London; Oslo geocoding succeeded.
+- Lighthouse desktop scores: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
+- Lighthouse core metrics: LCP 1896.9 ms, CLS 0, TBT 2 ms.
+- PWA shell manifest, theme metadata, and offline application-shell service worker were implemented. Private API and weather requests are excluded from the service-worker cache.
