@@ -1854,6 +1854,14 @@ button {
     color: #f87171
 }
 
+.facility-error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px
+}
+
 .facility-source {
     border-top: 1px solid var(--border);
     padding-top: 10px

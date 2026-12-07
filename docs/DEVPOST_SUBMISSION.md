@@ -16,6 +16,8 @@ React, TypeScript, Vite, React Router, Framer Motion, Recharts, Leaflet, Open-Me
 Weather, location permissions, network availability, API quotas, and official emergency information vary by region. The project uses transparent demo and cached states rather than presenting unverified data as official.
 
 ## Verified quality
+- Direct bounded Overpass shell probes returned real OSM results: Tashkent 1511 elements, Samarkand 346, London 1079, Seoul 1229. Production endpoint integration remains pending live verification.
+- Supabase REST connectivity and migration history were verified; authenticated two-account Realtime/RLS testing remains pending.
 - 8 unit tests passed.
 - 11 Chromium browser tests passed.
 - 12 WebKit browser tests passed in the combined pass where applicable; the isolated city test passed after a corrected locator.

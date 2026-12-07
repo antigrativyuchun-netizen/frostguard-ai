@@ -537,10 +537,40 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
   const [authMessage, setAuthMessage] = useState('')
   const [migrationConsent, setMigrationConsent] = useState(false)
   const clear = () => { if (confirm('Clear locally stored FrostGuard data?')) { const theme = prefs.theme; localStorage.clear(); setPrefs({ ...defaultPrefs, theme }); window.location.href = '/app' } }
+  const cloudStatusLabel = cloud.status === 'local' ? 'Guest Mode'
+    : cloud.status === 'connecting' ? 'Connecting'
+    : cloud.status === 'live' ? 'Connected · Live Sync'
+    : cloud.status === 'syncing' ? 'Syncing'
+    : cloud.status === 'offline' ? 'Offline'
+    : 'Synchronization Failed'
   return <div><div className="page-heading"><div><p className="eyebrow">PREFERENCES</p><h1>Settings</h1></div></div><div className="settings-grid"><article className="card"><h3>Appearance</h3><label>Theme</label><div className="theme-options">{(['light', 'dark', 'system'] as Theme[]).map(t => <button className={prefs.theme === t ? 'active' : ''} onClick={() => setPrefs(p => ({ ...p, theme: t }))} key={t}>{t === 'light' ? <Sun /> : t === 'dark' ? <Moon /> : <Info />}<span>{t}</span></button>)}</div><label className="checkbox"><input type="checkbox" checked={prefs.reduced} onChange={e => setPrefs(p => ({ ...p, reduced: e.target.checked }))} /><span>Reduce in-app animations</span></label></article>
     <article className="card"><h3>Units & location</h3><label>Temperature unit</label><div className="segmented"><button className={prefs.unit === 'celsius' ? 'active' : ''} onClick={() => setPrefs(p => ({ ...p, unit: 'celsius' }))}>Celsius</button><button className={prefs.unit === 'fahrenheit' ? 'active' : ''} onClick={() => setPrefs(p => ({ ...p, unit: 'fahrenheit' }))}>Fahrenheit</button></div><label>Selected city<input value={prefs.city.name} readOnly /></label></article>
     <article className="card"><h3>Privacy & data</h3><p>FrostGuard stores only app preferences, checklist progress, and local simulation history. Precise coordinates are not stored by default.</p><button className="danger-outline" onClick={clear}>Clear locally stored data</button></article>
-    <article className="card cloud-settings"><h3>Cloud Sync</h3><dl><div><dt>Mode</dt><dd>{cloud.configured ? (cloud.user ? 'Cloud account' : 'Local guest') : 'Local guest — Supabase not configured'}</dd></div><div><dt>Database</dt><dd>{cloud.status}</dd></div><div><dt>Realtime</dt><dd>{cloud.status === 'live' ? 'Live Sync' : cloud.status}</dd></div><div><dt>Last sync</dt><dd>{cloud.lastSyncedAt ? new Date(cloud.lastSyncedAt).toLocaleString() : 'Never'}</dd></div></dl>{cloud.configured && !cloud.user && <div className="cloud-auth"><label>Email for secure sign-in link<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label><label className="checkbox"><input type="checkbox" checked={migrationConsent} onChange={e => setMigrationConsent(e.target.checked)} /><span>Upload my checklist, preferences, and locally saved plans to this account.</span></label><button className="primary-btn" disabled={!migrationConsent || !email.trim()} onClick={async () => { saveJson(KEYS.cloudSyncConsent, true); const error = await cloud.signIn(email); setAuthMessage(error ?? 'Check your email for a secure sign-in link. Migration will begin only after account confirmation.') }}>Enable Cloud Sync</button></div>}{cloud.user && <><p className="small-note">{cloud.user.email}</p><div className="cloud-actions"><button className="secondary-btn" onClick={() => cloud.syncNow()}>Sync now</button><button className="secondary-btn" onClick={async () => { await cloud.signOut(); setAuthMessage('Signed out. Local guest mode remains available.') }}>Sign out</button></div><button className="danger-outline" onClick={async () => { if (confirm('Delete all private cloud data for this account?')) setAuthMessage((await cloud.deleteCloudData()) ?? 'Cloud data deleted.') }}>Delete cloud data</button></>}{authMessage && <p className="map-message" role="status">{authMessage}</p>}<p className="small-note">No precise GPS coordinates are uploaded. Existing local data is only uploaded after explicit consent.</p></article>
+    <article className="card cloud-settings">
+      <h3>Cloud Sync</h3>
+      <dl>
+        <div><dt>Mode</dt><dd>{cloud.configured ? (cloud.user ? 'Cloud account' : 'Local guest') : 'Guest Mode — Supabase not configured'}</dd></div>
+        <div><dt>Status</dt><dd>{cloudStatusLabel}</dd></div>
+        <div><dt>Realtime</dt><dd>{cloud.status === 'live' ? 'Subscribed' : 'Not connected'}</dd></div>
+        <div><dt>Last successful sync</dt><dd>{cloud.lastSyncedAt ? new Date(cloud.lastSyncedAt).toLocaleString() : 'Never'}</dd></div>
+      </dl>
+      {cloud.configured && !cloud.user && <div className="cloud-auth">
+        <label>Email for secure sign-in link<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
+        <label className="checkbox"><input type="checkbox" checked={migrationConsent} onChange={e => setMigrationConsent(e.target.checked)} /><span>Upload my checklist, preferences, and locally saved plans to this account.</span></label>
+        <button className="primary-btn" disabled={!migrationConsent || !email.trim()} onClick={async () => { saveJson(KEYS.cloudSyncConsent, true); const error = await cloud.signIn(email); setAuthMessage(error ?? 'Check your email for a secure sign-in link. Migration will begin only after account confirmation.') }}>Sign in</button>
+      </div>}
+      {cloud.user && <>
+        <p className="small-note">{cloud.user.email}</p>
+        <div className="cloud-actions">
+          <button className="secondary-btn" onClick={() => void cloud.syncNow()}>Sync now</button>
+          <button className="secondary-btn" onClick={() => void cloud.syncNow()} disabled={cloud.status === 'syncing'}>Retry connection</button>
+          <button className="secondary-btn" onClick={async () => { await cloud.signOut(); setAuthMessage('Signed out. Local guest mode remains available.') }}>Sign out</button>
+        </div>
+        <button className="danger-outline" onClick={async () => { if (confirm('Delete all private cloud data for this account?')) setAuthMessage((await cloud.deleteCloudData()) ?? 'Cloud data deleted.') }}>Delete my cloud data</button>
+      </>}
+      {authMessage && <p className="map-message" role="status">{authMessage}</p>}
+      <p className="small-note">No precise GPS coordinates are uploaded. Existing local data is only uploaded after explicit consent.</p>
+    </article>
     <article className="card"><h3>Application</h3><dl><div><dt>Version</dt><dd>1.0.0</dd></div><div><dt>Language</dt><dd>English</dd></div><div><dt>AI status</dt><dd>Rules-based fallback available</dd></div></dl><p className="small-note">Weather: Open-Meteo · Map: OpenStreetMap · Gemini: optional server-side integration</p></article></div></div>
 }
 

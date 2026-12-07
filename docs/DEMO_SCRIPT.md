@@ -16,6 +16,7 @@ Target duration: 2 minutes 55 seconds.
 
 ## 1:40–2:00
 "The map uses OpenStreetMap and requires explicit consent before browser location access. Routes are not presented as verified safe."
+Only show facility results that were actually returned by the live provider. Explain that availability and shelter status are not verified.
 
 ## 2:00–2:20
 "The safety assistant offers preparedness guidance. Live Gemini responses are clearly separated from the offline predefined guide."

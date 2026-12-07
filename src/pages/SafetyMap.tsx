@@ -34,6 +34,7 @@ const categoryColors: Record<FacilityCategory, string> = {
 }
 
 const facilityCache = new Map<string, Facility[]>()
+const facilityRequests = new Map<string, Promise<Facility[]>>()
 
 function distanceKm(a: [number, number], b: [number, number]) {
   const toRad = (value: number) => value * Math.PI / 180
@@ -155,7 +156,9 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
     setFacilityError('')
     setSelectedFacility(null)
     try {
-      const response = await fetch('/api/facilities', {
+      let request = facilityRequests.get(cacheKey)
+      if (!request) {
+        request = fetch('/api/facilities', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -165,10 +168,15 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
           categories,
         }),
         signal: controller.signal,
-      })
-      if (!response.ok) throw new Error(response.status === 429 ? 'Rate limited by the public facility provider.' : 'Facility provider is unavailable.')
-      const data = await response.json()
-      const mapped: Facility[] = (Array.isArray(data.elements) ? data.elements : [])
+        }).then(async response => {
+          if (!response.ok) {
+            const payload = await response.json().catch(() => null)
+            throw new Error(payload?.error || (response.status === 429
+              ? 'Rate limited by the public facility provider.'
+              : 'Facility provider is unavailable.'))
+          }
+          const data = await response.json()
+          return (Array.isArray(data.elements) ? data.elements : [])
         .filter((element: any) => {
           const latitude = Number.isFinite(element.lat) ? element.lat : element.center?.lat
           const longitude = Number.isFinite(element.lon) ? element.lon : element.center?.lon
@@ -195,6 +203,10 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
         })
         .sort((a: Facility, b: Facility) => a.distanceKm - b.distanceKm)
         .slice(0, 100)
+        }).finally(() => facilityRequests.delete(cacheKey))
+        facilityRequests.set(cacheKey, request)
+      }
+      const mapped = await request
       facilityCache.set(cacheKey, mapped)
       setFacilities(mapped)
     } catch (error) {
@@ -357,7 +369,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
           ) : (
             <div>
               <div className="card-head"><div><span>NEARBY FACILITIES</span><h3>{facilityLoading ? 'Searching…' : `${facilities.length} result${facilities.length === 1 ? '' : 's'}`}</h3></div></div>
-              {facilityError ? <div className="facility-error"><p><AlertCircle /> {facilityError}</p><a className="secondary-btn" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(categories[0] ?? 'hospital')}#map=13/${referencePoint[0]}/${referencePoint[1]}`} target="_blank" rel="noreferrer">Open external OpenStreetMap search</a></div> : facilityLoading ? <p className="small-note">Searching public OpenStreetMap facility providers…</p> : facilities.length === 0 ? <div className="facility-empty"><MapPin /><p>Use “Search this area” to find nearby public facilities.</p></div> : (
+              {facilityError ? <div className="facility-error"><p><AlertCircle /> {facilityError}</p><div className="facility-error-actions"><button className="secondary-btn" onClick={() => void searchFacilities()} disabled={facilityLoading}>Retry search</button><a className="secondary-btn" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(categories[0] ?? 'hospital')}#map=13/${referencePoint[0]}/${referencePoint[1]}`} target="_blank" rel="noreferrer">Open external OpenStreetMap search</a></div></div> : facilityLoading ? <p className="small-note">Searching public OpenStreetMap facility providers…</p> : facilities.length === 0 ? <div className="facility-empty"><MapPin /><p>Use “Search this area” to find nearby public facilities.</p></div> : (
                 <div className="facility-list">
                   {facilities.map(facility => (
                     <button key={facility.id} onClick={() => setSelectedFacility(facility)}>

@@ -21,7 +21,7 @@
 ## Remaining external limitations
 - Gemini credentials and distributed abuse protection are not configured, so live AI remains disabled.
 - Overpass and Open-Meteo availability depends on public provider capacity and network access.
-- Live facility results could not be verified because public Overpass endpoints returned capacity/runtime failures from this environment.
+- Direct shell-level bounded Overpass queries succeeded through `overpass.openstreetmap.fr`: Tashkent 1511 elements, Samarkand 346, London 1079, and Seoul 1229. The production Vercel endpoint still requires live verification because its provider responses were rejected as outside the requested area.
 - Supabase database-password-only RLS lint and multi-account Realtime browser testing remain pending because no database password or test accounts were available.
 - OSM facility names and operations may be incomplete or outdated.
 - Street and winter-road safety are not verified.
@@ -31,7 +31,7 @@
 - Local guest mode remains functional without public environment variables.
 - Auth context, magic-link sign-in, sign-out, sync status, and data deletion UI were implemented.
 - SQL migration and RLS policies were created for private user tables and realtime publications.
-- Migration is not applied because no Supabase access token/project reference was available.
+- The migration was applied remotely and verified in migration history.
 - RLS isolation SQL test exists but was not executed without a dedicated test database.
 - Realtime, authentication, and cloud CRUD are IMPLEMENTED BUT UNVERIFIED.
 - No service-role key or database password is present in frontend or Git files.
