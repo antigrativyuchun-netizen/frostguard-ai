@@ -23,3 +23,13 @@
 - Overpass and Open-Meteo availability depends on public provider capacity and network access.
 - OSM facility names and operations may be incomplete or outdated.
 - Street and winter-road safety are not verified.
+
+## Release verification
+- GitHub repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
+- Production URL: https://frostguard-ai.vercel.app
+- GitHub Actions: the first validated remote CI run passed.
+- Chromium/WebKit browser suite: 26 tests passed.
+- Live Tashkent and London Open-Meteo smoke requests passed.
+- Live Overpass provider returned 406/timeout from this environment and could not be counted as a successful live facility integration.
+- Production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
+- Production API `/api/assistant`: HTTP status endpoint reports `disabled`, with `live=false`.

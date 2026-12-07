@@ -31,5 +31,5 @@ Authoritative local alerts, localization, and broader validated facility data.
 Open-Meteo, OpenStreetMap, Lucide, Recharts, Ready.gov, National Weather Service, CDC, and American Red Cross.
 
 ## Links
-- Live website: `[awaiting approved Vercel deployment]`
+- Live website: https://frostguard-ai.vercel.app
 - GitHub: https://github.com/antigrativyuchun-netizen/frostguard-ai

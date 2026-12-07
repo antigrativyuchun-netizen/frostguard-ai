@@ -27,3 +27,6 @@ dist-ssr
 *.sw?
 test-results/
 playwright-report/
+lighthouse.json
+production-lighthouse.json
+.vercel

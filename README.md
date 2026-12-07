@@ -65,8 +65,9 @@ Educational use only. Not an official warning or emergency service.
 
 ## Release status
 The public GitHub repository is: https://github.com/antigrativyuchun-netizen/frostguard-ai
+The public production URL is: https://frostguard-ai.vercel.app
 
-The source push is currently blocked because the active OAuth token lacks the `workflow` scope. No Vercel deployment has been created.
+GitHub Actions is configured and the verified CI run passed.
 
 Public release plan:
 1. Create GitHub repository `frostguard-ai` as public with the current active GitHub account.
