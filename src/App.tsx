@@ -1,0 +1,328 @@
+import { lazy, Suspense, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  AlertTriangle, Bell, BookOpen, Check, ChevronRight, CloudSnow, Compass,
+  HeartPulse, Home, Info, Map, Menu, MessageCircle, Moon, Settings, Shield,
+  Sun, ThermometerSnowflake, X,
+} from 'lucide-react'
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
+import type { City, Theme, Unit, WeatherData } from './types'
+import { DEFAULT_CITY, fetchWeather, getCachedWeather, searchCities } from './services/weather.service'
+import { assessWinterRisk } from './utils/risk-engine'
+import { KEYS, loadJson, saveJson } from './utils/storage'
+import { askAssistant, type ChatMessage } from './services/assistant.service'
+import './App.css'
+
+const SafetyMap = lazy(() => import('./pages/SafetyMap'))
+
+type Prefs = { theme: Theme; unit: Unit; reduced: boolean; city: City }
+const defaultPrefs: Prefs = { theme: 'dark', unit: 'celsius', reduced: false, city: DEFAULT_CITY }
+
+function usePrefs() {
+  const [prefs, setPrefs] = useState<Prefs>(() => ({ ...defaultPrefs, ...loadJson(KEYS.prefs, {}) }))
+  useEffect(() => saveJson(KEYS.prefs, prefs), [prefs])
+  useEffect(() => {
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const theme = prefs.theme === 'system' ? (systemDark ? 'dark' : 'light') : prefs.theme
+    document.documentElement.dataset.theme = theme
+  }, [prefs.theme])
+  return [prefs, setPrefs] as const
+}
+
+function Logo({ compact = false }: { compact?: boolean }) {
+  return <div className="brand"><img src="/logo.svg" alt="" /><span>FrostGuard <b>AI</b></span>{compact && null}</div>
+}
+
+function AppShell() {
+  const [prefs, setPrefs] = usePrefs()
+  const [mobileMenu, setMobileMenu] = useState(false)
+  const [cityQuery, setCityQuery] = useState('')
+  const [cityResults, setCityResults] = useState<City[]>([])
+  const [weather, setWeather] = useState<WeatherData | null>(null)
+  const [loadingWeather, setLoadingWeather] = useState(true)
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  useEffect(() => {
+    let active = true
+    const cached = getCachedWeather()
+    if (cached?.city?.name) { setWeather(cached); setLoadingWeather(false) }
+    fetchWeather(prefs.city).then(w => { if (active) setWeather(w); }).catch(() => {
+      if (active && !cached) setWeather(demoWeather(prefs.city))
+    }).finally(() => { if (active) setLoadingWeather(false) })
+    return () => { active = false }
+  }, [prefs.city])
+
+  useEffect(() => {
+    if (!cityQuery.trim()) { setCityResults([]); return }
+    const timer = window.setTimeout(async () => {
+      try { setCityResults(await searchCities(cityQuery)) } catch { setCityResults([]) }
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [cityQuery])
+
+  const selectCity = (city: City) => {
+    setPrefs(p => ({ ...p, city }))
+    setCityQuery('')
+    setCityResults([])
+  }
+  const conversion = (n: number | null) => n == null ? '--' : prefs.unit === 'fahrenheit' ? Math.round(n * 9 / 5 + 32) : Math.round(n)
+  const unit = prefs.unit === 'fahrenheit' ? '°F' : '°C'
+  const nav = [
+    ['/app', 'Overview', Home], ['/app/weather', 'Weather', ThermometerSnowflake],
+    ['/app/checklist', 'Checklist', Check], ['/app/map', 'Safety map', Map],
+    ['/app/assistant', 'AI assistant', MessageCircle], ['/app/sos', 'SOS demo', AlertTriangle],
+    ['/app/community', 'Community', HeartPulse], ['/app/resources', 'Resources', BookOpen],
+  ] as const
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
+        <div className="sidebar-head"><Logo /><button className="icon-btn close-mobile" onClick={() => setMobileMenu(false)}><X /></button></div>
+        <nav>
+          {nav.map(([to, label, Icon]) => <NavLink key={to} to={to} end={to === '/app'} onClick={() => setMobileMenu(false)}><Icon /><span>{label}</span></NavLink>)}
+        </nav>
+        <div className="sidebar-foot">
+          <NavLink to="/app/settings"><Settings /><span>Settings</span></NavLink>
+        </div>
+      </aside>
+      {mobileMenu && <button className="scrim" aria-label="Close menu" onClick={() => setMobileMenu(false)} />}
+      <main>
+        <header className="topbar">
+          <button className="icon-btn menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
+          <div className="city-search">
+            <Compass />
+            <input aria-label="Search city" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city worldwide" />
+            {cityResults.length > 0 && <div className="search-results">
+              {cityResults.map(city => <button key={`${city.name}-${city.latitude}`} onClick={() => selectCity(city)}><strong>{city.name}</strong><span>{city.admin1 ? `${city.admin1}, ` : ''}{city.country}</span></button>)}
+            </div>}
+          </div>
+          <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{weather?.city.name ?? prefs.city.name}</button>
+          <div className="top-actions">
+            <button className="icon-btn" title="Notifications"><Bell /></button>
+            <button className="icon-btn" title="Theme" onClick={() => setPrefs(p => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}>{prefs.theme === 'dark' ? <Sun /> : <Moon />}</button>
+            <button className="icon-btn" title="Settings" onClick={() => navigate('/app/settings')}><Settings /></button>
+          </div>
+        </header>
+        <div className="content">
+          <AnimatePresence mode="wait">
+            <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
+              <Routes>
+                <Route path="" element={<Dashboard weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
+                <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
+                <Route path="checklist" element={<ChecklistPage />} />
+                <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={weather?.city ?? prefs.city} /></Suspense>} />
+                <Route path="assistant" element={<AssistantPage />} />
+                <Route path="sos" element={<SOSPage weather={weather} />} />
+                <Route path="community" element={<CommunityPage />} />
+                <Route path="resources" element={<ResourcesPage />} />
+                <Route path="settings" element={<SettingsPage prefs={prefs} setPrefs={setPrefs} />} />
+              </Routes>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
+      <nav className="bottom-nav">
+        {[['/app', 'Overview', Home], ['/app/weather', 'Weather', ThermometerSnowflake], ['/app/checklist', 'Checklist', Check], ['/app/map', 'Map', Map], ['/app/assistant', 'Assistant', MessageCircle]].map(([to, label, Icon]: any) => <NavLink key={to} to={to} end={to === '/app'}><Icon /><span>{label}</span></NavLink>)}
+      </nav>
+    </div>
+  )
+}
+
+function demoWeather(city: City): WeatherData {
+  const hourly = Array.from({ length: 24 }, (_, i) => ({ time: new Date(Date.now() + i * 3600000).toISOString(), temperature: -4 + Math.sin(i / 3) * 3 }))
+  const daily = Array.from({ length: 7 }, (_, i) => ({ date: new Date(Date.now() + i * 86400000).toISOString().slice(0, 10), max: -1 - i % 3, min: -8 - i % 4, code: i === 2 ? 71 : 3, precip: i === 2 ? 4 : .2 }))
+  return { city, temperature: -3, apparent: -8, humidity: 78, wind: 18, gust: 28, precipitation: .4, snowfall: 1.2, code: 71, hourly, daily, fetchedAt: Date.now(), cached: false, demo: true }
+}
+
+function PageLoading() { return <div className="page-loading"><span /><span /><span /></div> }
+
+function WeatherStatus({ weather }: { weather: WeatherData | null }) {
+  if (!weather) return null
+  return <div className="weather-status">{weather.demo ? <span className="demo-badge">DEMO DATA</span> : weather.cached ? <span className="demo-badge muted">CACHED</span> : <span className="live-badge">LIVE</span>}<span>Updated {new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
+}
+
+function Dashboard({ weather, loading, unit, convert }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string }) {
+  const navigate = useNavigate()
+  const checklist = loadJson<Record<string, boolean>>(KEYS.checklist, {})
+  const completed = Object.values(checklist).filter(Boolean).length
+  const risk = assessWinterRisk(weather ?? {})
+  const chartData = weather?.hourly.slice(0, 12).map(h => ({ time: new Date(h.time).toLocaleTimeString([], { hour: '2-digit' }), temp: typeof h.temperature === 'number' ? convert(h.temperature) : null })) ?? []
+  const riskColor = risk.level === 'Low' ? 'success' : risk.level === 'Moderate' ? 'warning' : risk.level === 'Unknown' ? 'muted' : 'danger'
+  return <div className="dashboard">
+    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>Good morning, stay prepared.</h1></div><WeatherStatus weather={weather} /></div>
+    {loading && <div className="loading-banner">Loading live weather…</div>}
+    <section className="weather-grid">
+      <article className="card hero-weather">
+        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? 'Tashkent'}</h3></div><CloudSnow /></div>
+        <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{(weather?.code ?? 0) >= 71 ? 'Snow showers' : 'Cold conditions'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
+        <div className="weather-metrics">
+          <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div><div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
+          <div><span>Snowfall</span><b>{weather?.snowfall ?? '--'} cm</b></div><div><span>Precipitation</span><b>{weather?.precipitation ?? '--'} mm</b></div>
+        </div>
+      </article>
+      <article className={`card risk-card ${riskColor}`}>
+        <div className="card-head"><div><span>WINTER RISK</span><h3>Educational estimate</h3></div><Shield /></div>
+        <div className="risk-ring"><div><strong>{risk.level}</strong><span>{risk.score}/10</span></div></div>
+        <p>{risk.factors[0]}</p>
+        <button className="text-link" onClick={() => navigate('/app/weather')}>View risk details <ChevronRight /></button>
+      </article>
+    </section>
+    <section className="dashboard-grid">
+      <article className="card preparedness">
+        <div className="card-head"><div><span>PREPAREDNESS</span><h3>Safety checklist</h3></div><span className="progress-number">{Math.min(100, completed * 8)}%</span></div>
+        <div className="progress"><span style={{ width: `${Math.min(100, completed * 8)}%` }} /></div>
+        <p>{completed} items completed. Complete essential tasks before severe weather.</p>
+        <button className="secondary-btn" onClick={() => navigate('/app/checklist')}>Open checklist</button>
+      </article>
+      <article className="card forecast-card">
+        <div className="card-head"><div><span>7-DAY FORECAST</span><h3>Temperature trend</h3></div></div>
+        <div className="chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartData}><XAxis dataKey="time" tick={{ fill: '#94A3B8', fontSize: 11 }} /><YAxis tick={{ fill: '#94A3B8', fontSize: 11 }} /><Tooltip /><Line type="monotone" dataKey="temp" stroke="#38BDF8" strokeWidth={3} dot={false} /></LineChart></ResponsiveContainer></div>
+      </article>
+      <article className="card quick-card">
+        <div className="card-head"><div><span>QUICK ACTIONS</span><h3>Stay ready</h3></div></div>
+        <button onClick={() => navigate('/app/assistant')}><MessageCircle /><span><b>Ask safety assistant</b><small>Get educational guidance</small></span><ChevronRight /></button>
+        <button onClick={() => navigate('/app/sos')}><AlertTriangle /><span><b>Run SOS simulation</b><small>No real services contacted</small></span><ChevronRight /></button>
+      </article>
+    </section>
+  </div>
+}
+
+function Landing() {
+  const navigate = useNavigate()
+  return <div className="landing">
+    <nav className="landing-nav"><Logo /><div><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><button className="primary-btn" onClick={() => navigate('/app')}>Open app</button></div></nav>
+    <header className="hero">
+      <div className="hero-copy"><span className="winter-pill"><CloudSnow /> WINTER SAFETY INTELLIGENCE</span><h1>Winter is unpredictable.<br /><em>Your safety shouldn't be.</em></h1><p>Weather intelligence, practical preparedness, and emergency simulations—designed to help you stay warm, aware, and safe.</p><div className="hero-actions"><button className="primary-btn" onClick={() => navigate('/app')}>Get Started <ChevronRight /></button><a className="secondary-btn" href="#features">Explore Features</a></div></div>
+      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>LIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Tashkent, Uzbekistan</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Educational risk estimate</span></div></div><div className="preview-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={[2, 4, 3, 5, 4, 6, 7].map((v, i) => ({ v, i }))}><Bar dataKey="v" fill="#38BDF8" radius={4} /></BarChart></ResponsiveContainer></div></div></div>
+    </header>
+    <section className="feature-band" id="features"><p>Built for winter readiness</p><div><article><Shield /><h3>Know the risks</h3><span>Transparent weather risk estimates</span></article><article><Check /><h3>Prepare with confidence</h3><span>Actionable safety checklists</span></article><article><Map /><h3>Explore safely</h3><span>Consent-based location tools</span></article><article><MessageCircle /><h3>Get guidance</h3><span>Educational offline safety assistant</span></article></div></section>
+    <section className="how-section" id="how"><p className="eyebrow">HOW IT WORKS</p><h2>Three steps toward better winter readiness</h2><div><article><b>01</b><h3>Check conditions</h3><p>View live weather and a clearly labeled educational risk estimate.</p></article><article><b>02</b><h3>Prepare essentials</h3><p>Track home, travel, vehicle, and family preparedness tasks.</p></article><article><b>03</b><h3>Practice calmly</h3><p>Use clearly identified simulations to understand response planning.</p></article></div></section>
+    <section className="faq" id="faq"><p className="eyebrow">FAQ</p><h2>Transparent by design</h2><details open><summary>Does FrostGuard replace emergency services?</summary><p>No. FrostGuard is an educational preparedness platform. Real emergencies require official local emergency services.</p></details><details><summary>Does it work without an AI API key?</summary><p>Yes. A predefined offline Safety Guide remains available when Gemini is not configured.</p></details><details><summary>Where does weather data come from?</summary><p>Forecasts and geocoding are provided by Open-Meteo. Data availability and accuracy may vary.</p></details></section>
+    <footer><Logo /><div><span>Hackstead: Winterfest 2026</span><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo</a><a href="/app">Privacy & safety</a></div><p>Educational use only. Verify conditions through official local sources.</p></footer>
+  </div>
+}
+
+function WeatherPage({ weather, loading, convert }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string }) {
+  const risk = assessWinterRisk(weather ?? {})
+  const windData = weather?.hourly.slice(0, 12).map(h => ({ time: new Date(h.time).getHours() + ':00', value: Number(h.temperature ?? 0) })) ?? []
+  return <div><div className="page-heading"><div><p className="eyebrow">WEATHER INTELLIGENCE</p><h1>Local winter conditions</h1></div><WeatherStatus weather={weather} /></div>
+    {loading && <div className="loading-banner">Loading live weather…</div>}
+    <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>7-DAY OUTLOOK</span><h3>{weather?.city.name}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => <div key={day.date}><b>{new Date(day.date + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</b><CloudSnow /><strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span></div>)}</div></article>
+      <article className="card"><div className="card-head"><div><span>RISK ASSESSMENT</span><h3>{risk.level} risk</h3></div><Shield /></div><p className="risk-notice">Educational estimate only—not an official emergency warning.</p><ul className="factor-list">{risk.factors.map(f => <li key={f}><Info />{f}</li>)}</ul><h4>Suggested actions</h4><ul>{risk.actions.map(a => <li key={a}><Check />{a}</li>)}</ul><a className="official-link" href="https://www.weather.gov/" target="_blank" rel="noreferrer">Official weather & emergency information <ChevronRight /></a></article></div>
+    <article className="card wide-chart"><div className="card-head"><div><span>TEMPERATURE TREND</span><h3>Next 12 hours</h3></div></div><div className="chart tall"><ResponsiveContainer width="100%" height="100%"><LineChart data={windData}><XAxis dataKey="time" tick={{ fill: '#94A3B8' }} /><YAxis tick={{ fill: '#94A3B8' }} /><Tooltip /><Line type="monotone" dataKey="value" stroke="#8B5CF6" strokeWidth={3} /></LineChart></ResponsiveContainer></div></article>
+  </div>
+}
+
+const checklistSeed = [
+  ['Home preparedness', 'Prepare warm clothing'], ['Home preparedness', 'Check official weather information'], ['Outdoor safety', 'Charge your phone'], ['Outdoor safety', 'Keep a flashlight available'],
+  ['Vehicle preparedness', 'Prepare a winter travel kit'], ['Emergency supplies', 'Prepare drinking water'], ['Emergency supplies', 'Prepare essential personal supplies'], ['Family safety', 'Prepare an emergency contact list'],
+]
+type ChecklistItem = { id: string; category: string; title: string; done: boolean; custom?: boolean }
+function ChecklistPage() {
+  const [items, setItems] = useState<ChecklistItem[]>(() => { const saved = loadJson<ChecklistItem[] | null>(KEYS.checklist, null); return saved ?? checklistSeed.map(([category, title], i) => ({ id: String(i), category, title, done: false })) })
+  const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all')
+  const [custom, setCustom] = useState('')
+  useEffect(() => saveJson(KEYS.checklist, items), [items])
+  const shown = items.filter(i => filter === 'all' || (filter === 'completed' ? i.done : !i.done))
+  const progress = items.length ? Math.round(items.filter(i => i.done).length / items.length * 100) : 0
+  const categories = [...new Set(items.map(i => i.category))]
+  const add = () => { if (!custom.trim()) return; setItems(v => [...v, { id: crypto.randomUUID(), category: 'Emergency supplies', title: custom.trim(), done: false, custom: true }]); setCustom('') }
+  return <div><div className="page-heading"><div><p className="eyebrow">PREPAREDNESS</p><h1>Winter safety checklist</h1></div><button className="danger-outline" onClick={() => { if (confirm('Reset all checklist items?')) setItems(v => v.map(i => ({ ...i, done: false }))) }}>Reset</button></div>
+    <div className="checklist-layout"><article className="card checklist-main"><div className="checklist-toolbar"><div className="segmented">{(['all', 'incomplete', 'completed'] as const).map(f => <button className={filter === f ? 'active' : ''} onClick={() => setFilter(f)} key={f}>{f}</button>)}</div><div className="add-item"><input value={custom} onChange={e => setCustom(e.target.value)} placeholder="Add a custom task" onKeyDown={e => e.key === 'Enter' && add()} /><button onClick={add}>Add</button></div></div>
+      <div className="progress"><span style={{ width: `${progress}%` }} /></div><p className="progress-label">{progress}% complete · {items.filter(i => i.done).length} of {items.length} tasks</p>
+      {shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`Toggle ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div>{item.custom && <button className="icon-btn delete" onClick={() => setItems(v => v.filter(i => i.id !== item.id))}><X /></button>}</div>)}
+    </article><aside><article className="card"><div className="card-head"><div><span>CATEGORY PROGRESS</span><h3>Your coverage</h3></div></div>{categories.map(c => { const group = items.filter(i => i.category === c); const pct = Math.round(group.filter(i => i.done).length / group.length * 100); return <div className="category-stat" key={c}><div><b>{c}</b><span>{pct}%</span></div><div className="progress"><span style={{ width: `${pct}%` }} /></div></div> })}</article><article className="card recommendation"><Shield /><div><b>Next best action</b><p>{items.find(i => !i.done)?.title ?? 'All essential tasks completed.'}</p></div></article></aside></div>
+  </div>
+}
+
+function AssistantPage() {
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [status, setStatus] = useState<'Live AI' | 'Offline Safety Guide'>('Offline Safety Guide')
+  const prompts = ['How can I prepare for a winter storm?', 'What should I include in a winter emergency kit?', 'How can I prepare my home for freezing weather?', 'What should I check before traveling in winter?']
+  const send = async (text = input) => { const clean = text.trim(); if (!clean || loading) return; const next = [...messages, { role: 'user' as const, content: clean }]; setMessages(next); setInput(''); setLoading(true); try { const result = await askAssistant(next); setMessages([...next, { role: 'assistant', content: result.content }]); setStatus(result.offline ? 'Offline Safety Guide' : 'Live AI') } catch { setMessages([...next, { role: 'assistant', content: 'The safety guide could not respond. Try a prepared prompt.' }]) } finally { setLoading(false) } }
+  return <div><div className="page-heading"><div><p className="eyebrow">GENERAL EDUCATIONAL GUIDANCE</p><h1>Safety assistant</h1></div><span className={`ai-status ${status === 'Live AI' ? 'live' : ''}`}>{status === 'Live AI' ? <><span />Live AI</> : <><Shield />Offline Safety Guide — predefined guidance, not a live AI model</>}</span></div>
+    <div className="chat-layout"><aside className="card prompt-panel"><div className="assistant-identity"><div>AI</div><span><b>FrostGuard Guide</b><small>Winter preparedness</small></span></div><h3>Suggested questions</h3>{prompts.map(p => <button key={p} onClick={() => send(p)}>{p}<ChevronRight /></button>)}</aside>
+      <article className="card chat-card"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><MessageCircle /><h3>How can I help you prepare?</h3><p>Ask about winter storms, emergency kits, home safety, travel, or supporting family.</p></div>}{messages.map((m, i) => <div key={i} className={`message ${m.role}`}>{m.role === 'assistant' && <div className="bot-avatar">AI</div>}<p>{m.content}</p></div>)}{loading && <div className="message assistant"><div className="bot-avatar">AI</div><div className="typing"><span /><span /><span /></div></div>}</div><form className="chat-input" onSubmit={e => { e.preventDefault(); send() }}><input value={input} onChange={e => setInput(e.target.value)} placeholder="Ask a winter safety question…" disabled={loading} /><button type="submit" aria-label="Send"><ChevronRight /></button></form></article></div>
+  </div>
+}
+
+type SosRecord = { id: string; type: string; created: string }
+function SOSPage({ weather }: { weather: WeatherData | null }) {
+  const [open, setOpen] = useState(false)
+  const [type, setType] = useState('Severe winter conditions')
+  const [includeLocation, setIncludeLocation] = useState(false)
+  const [result, setResult] = useState<SosRecord | null>(null)
+  const [history, setHistory] = useState<SosRecord[]>(() => loadJson<SosRecord[]>(KEYS.sos, []))
+  useEffect(() => saveJson(KEYS.sos, history), [history])
+  const complete = () => { const record = { id: crypto.randomUUID(), type, created: new Date().toISOString() }; setHistory(v => [record, ...v]); setResult(record); setOpen(false) }
+  return (
+    <div className="sos-page">
+      <div className="page-heading"><div><p className="eyebrow">SIMULATION ONLY</p><h1>Emergency SOS demo</h1></div><span className="sos-label">SOS SIMULATION — NOT CONNECTED TO EMERGENCY SERVICES</span></div>
+      <div className="sos-layout">
+        <article className="sos-card"><button className="sos-button" onClick={() => setOpen(true)}><AlertTriangle /><b>SIMULATE SOS</b><span>Demonstration only</span></button><p>No calls, messages, or location data are sent automatically.</p></article>
+        <aside>
+          {result && <article className="card simulation-result"><Check /><div><h3>Simulation completed.</h3><p>No emergency services or contacts were notified.</p><small>{result.type}</small></div></article>}
+          <article className="card"><div className="card-head"><div><span>REAL EMERGENCY</span><h3>Contact local authorities</h3></div></div><p>Use the official emergency number for your country or region.</p></article>
+          <article className="card">
+            <div className="card-head">
+              <div><span>SIMULATION HISTORY</span><h3>Local only</h3></div>
+              {history.length > 0 && <button className="text-link" onClick={() => setHistory([])}>Clear</button>}
+            </div>
+            {history.length === 0
+              ? <p>No simulations yet.</p>
+              : history.map(record => (
+                <div className="history-row" key={record.id}>
+                  <b>{record.type}</b>
+                  <span>{new Date(record.created).toLocaleString()}</span>
+                </div>
+              ))}
+          </article>
+        </aside>
+      </div>
+      {open && <div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><h2>Confirm SOS simulation</h2><p>This will only generate a local demonstration report.</p><label>Emergency type<select value={type} onChange={e => setType(e.target.value)}><option>Severe winter conditions</option><option>Vehicle trouble</option><option>Power outage</option></select></label><label className="checkbox"><input type="checkbox" checked={includeLocation} onChange={e => setIncludeLocation(e.target.checked)} disabled={!weather} /><span>Include selected city as a preview</span></label>{includeLocation && weather && <div className="location-preview">{weather.city.latitude.toFixed(3)}, {weather.city.longitude.toFixed(3)} · consent given</div>}<div className="modal-actions"><button className="secondary-btn" onClick={() => setOpen(false)}>Cancel</button><button className="danger-btn" onClick={complete}>Generate simulation</button></div></div></div>}
+    </div>
+  )
+}
+
+type Incident = { id: string; category: string; location: string; status: string; created: string }
+function CommunityPage() {
+  const [incidents, setIncidents] = useState<Incident[]>(() => loadJson<Incident[]>(KEYS.incidents, [{ id: 'demo-1', category: 'Power outage', location: 'Fictional North District', status: 'Simulated', created: new Date(Date.now() - 86400000).toISOString() }, { id: 'demo-2', category: 'Road hazard', location: 'Fictional Central Route', status: 'Monitoring', created: new Date(Date.now() - 172800000).toISOString() }]))
+  const [category, setCategory] = useState('All')
+  const [location, setLocation] = useState('')
+  useEffect(() => saveJson(KEYS.incidents, incidents), [incidents])
+  const report = () => { if (!location.trim()) return; setIncidents(v => [{ id: crypto.randomUUID(), category, location: location.trim(), status: 'Simulated', created: new Date().toISOString() }, ...v]); setLocation('') }
+  const filtered = incidents.filter(i => category === 'All' || i.category === category)
+  return <div><div className="page-heading"><div><p className="eyebrow">HACKATHON PROTOTYPE</p><h1>Community Emergency Center</h1></div><span className="demo-badge">SIMULATED DATA</span></div><p className="prototype-notice">This is a local demonstration. Fictional reports are not published to real emergency organizations.</p><div className="community-layout"><article className="card report-card"><div className="card-head"><div><span>DEMO REPORT</span><h3>Add fictional incident</h3></div></div><label>Category<select value={category === 'All' ? 'Power outage' : category} onChange={e => setCategory(e.target.value)}><option>Power outage</option><option>Road hazard</option><option>Extreme cold</option><option>Medical support need</option></select></label><label>Fictional location<input value={location} onChange={e => setLocation(e.target.value)} placeholder="Example: Fictional North District" /></label><button className="primary-btn" onClick={report}>Add simulated report</button></article>
+    <article className="card incident-card"><div className="card-head"><div><span>COMMUNITY OVERVIEW</span><h3>Local simulated incidents</h3></div><select value={category} onChange={e => setCategory(e.target.value)}><option>All</option><option>Power outage</option><option>Road hazard</option><option>Extreme cold</option><option>Medical support need</option></select></div>{filtered.map(i => <div className="incident-row" key={i.id}><span className="demo-tag">DEMO</span><div><b>{i.category}</b><p>{i.location}</p></div><span className="status">{i.status}</span></div>)}</article></div></div>
+}
+
+const resources = [
+  { category: 'Winter storms', title: 'Winter Storms and Extreme Cold', text: 'Prepare supplies, monitor official forecasts, and understand warning types.', link: 'https://www.ready.gov/winter-weather' },
+  { category: 'Freezing temperatures', title: 'Preventing Cold-Related Injury', text: 'Review exposure risks, safe heating, pipes, and vulnerable household members.', link: 'https://www.cdc.gov/disasters/winter/index.html' },
+  { category: 'Power outages', title: 'Power Outage Safety', text: 'Use safe lighting and heating alternatives and protect essential medications.', link: 'https://www.ready.gov/power-outages' },
+  { category: 'Winter travel', title: 'Winter Weather Travel', text: 'Check official road conditions and carry an emergency kit for extended delays.', link: 'https://weather.gov/safety/winter' },
+  { category: 'Emergency preparedness', title: 'Build an Emergency Kit', text: 'Plan for water, food, communication, medication, documents, and warm clothing.', link: 'https://www.ready.gov/kit' },
+  { category: 'Helping vulnerable people', title: 'Supporting Neighbors', text: 'Create check-in plans and confirm individual needs before severe conditions.', link: 'https://www.redcross.org/get-help/how-to-prepare-for-emergencies/types-of-emergencies/winter-storm.html' },
+]
+function ResourcesPage() {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('All')
+  const filtered = resources.filter(r => (category === 'All' || r.category === category) && (`${r.title} ${r.text} ${r.category}`.toLowerCase().includes(query.toLowerCase())))
+  return <div><div className="page-heading"><div><p className="eyebrow">OFFICIAL GUIDANCE LIBRARY</p><h1>Safety resources</h1></div></div><div className="resource-toolbar"><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search safety resources" /><select value={category} onChange={e => setCategory(e.target.value)}><option>All</option>{resources.map(r => r.category).filter((v, i, a) => a.indexOf(v) === i).map(c => <option key={c}>{c}</option>)}</select></div><div className="resource-grid">{filtered.map(r => <article className="card" key={r.title}><span className="resource-category">{r.category}</span><h3>{r.title}</h3><p>{r.text}</p><a href={r.link} target="_blank" rel="noreferrer">View official source <ChevronRight /></a></article>)}</div></div>
+}
+
+function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<SetStateAction<Prefs>> }) {
+  const clear = () => { if (confirm('Clear locally stored FrostGuard data?')) { const theme = prefs.theme; localStorage.clear(); setPrefs({ ...defaultPrefs, theme }); window.location.href = '/app' } }
+  return <div><div className="page-heading"><div><p className="eyebrow">PREFERENCES</p><h1>Settings</h1></div></div><div className="settings-grid"><article className="card"><h3>Appearance</h3><label>Theme</label><div className="theme-options">{(['light', 'dark', 'system'] as Theme[]).map(t => <button className={prefs.theme === t ? 'active' : ''} onClick={() => setPrefs(p => ({ ...p, theme: t }))} key={t}>{t === 'light' ? <Sun /> : t === 'dark' ? <Moon /> : <Info />}<span>{t}</span></button>)}</div><label className="checkbox"><input type="checkbox" checked={prefs.reduced} onChange={e => setPrefs(p => ({ ...p, reduced: e.target.checked }))} /><span>Reduce in-app animations</span></label></article>
+    <article className="card"><h3>Units & location</h3><label>Temperature unit</label><div className="segmented"><button className={prefs.unit === 'celsius' ? 'active' : ''} onClick={() => setPrefs(p => ({ ...p, unit: 'celsius' }))}>Celsius</button><button className={prefs.unit === 'fahrenheit' ? 'active' : ''} onClick={() => setPrefs(p => ({ ...p, unit: 'fahrenheit' }))}>Fahrenheit</button></div><label>Selected city<input value={prefs.city.name} readOnly /></label></article>
+    <article className="card"><h3>Privacy & data</h3><p>FrostGuard stores only app preferences, checklist progress, and local simulation history. Precise coordinates are not stored by default.</p><button className="danger-outline" onClick={clear}>Clear locally stored data</button></article>
+    <article className="card"><h3>Application</h3><dl><div><dt>Version</dt><dd>1.0.0</dd></div><div><dt>Language</dt><dd>English</dd></div><div><dt>AI status</dt><dd>Rules-based fallback available</dd></div></dl><p className="small-note">Weather: Open-Meteo · Map: OpenStreetMap · Gemini: optional server-side integration</p></article></div></div>
+}
+
+export default function App() {
+  return <BrowserRouter><Routes><Route path="/" element={<Landing />} /><Route path="/app/*" element={<AppShell />} /></Routes></BrowserRouter>
+}
