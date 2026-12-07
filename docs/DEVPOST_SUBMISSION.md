@@ -21,7 +21,11 @@ Weather, location permissions, network availability, API quotas, and official em
 - 12 WebKit browser tests passed in the combined pass where applicable; the isolated city test passed after a corrected locator.
 - Lighthouse desktop: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
 - TypeScript, lint, and production build passed.
+- 26 Chromium/WebKit browser tests passed.
+- GitHub Actions release run passed.
+- GitHub and Vercel production releases are verified.
 - Live Tashkent Open-Meteo smoke request succeeded.
+- Live Overpass facility search could not be verified because the public provider timed out/returned 406 in this environment.
 - Gemini requires credentials and the live endpoint is disabled by default until abuse protection is configured.
 
 ## What's next

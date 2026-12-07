@@ -28,6 +28,7 @@
 - GitHub repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
 - Production URL: https://frostguard-ai.vercel.app
 - GitHub Actions: the first validated remote CI run passed.
+- Final GitHub Actions run for commit cf954a6 passed.
 - Chromium/WebKit browser suite: 26 tests passed.
 - Live Tashkent and London Open-Meteo smoke requests passed.
 - Live Overpass provider returned 406/timeout from this environment and could not be counted as a successful live facility integration.
