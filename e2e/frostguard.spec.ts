@@ -185,6 +185,27 @@ test('map loads and geolocation denial is handled', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: /permission was denied|unavailable/i })).toBeVisible()
 })
 
+test('switching maps waits for an in-flight Leaflet animation', async ({ page }) => {
+  const leafletErrors: string[] = []
+  page.on('pageerror', error => {
+    if (error.message.includes('_leaflet_pos')) leafletErrors.push(error.message)
+  })
+  await page.goto('/app/map')
+  const map = page.locator('.leaflet-container')
+  await expect(map).toBeVisible()
+  await map.dblclick({ position: { x: 200, y: 200 } })
+  await page.getByRole('button', { name: 'Enable 3D terrain map' }).click()
+  await expect.poll(async () => (
+    await page.locator('.maplibre-map, .map-3d-unavailable').count()
+  )).toBeGreaterThan(0)
+  if (await page.locator('.maplibre-map').count()) {
+    await page.getByRole('button', { name: 'Return to 2D safety map' }).click()
+  }
+  await expect(page.locator('.leaflet-container')).toBeVisible()
+  await page.waitForTimeout(700)
+  expect(leafletErrors).toHaveLength(0)
+})
+
 test('community simulation and no horizontal overflow on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/app/community')

@@ -96,12 +96,14 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   const [facilityLoading, setFacilityLoading] = useState(false)
   const [facilityError, setFacilityError] = useState('')
   const [mapMode, setMapMode] = useState<'2d' | '3d'>('2d')
+  const [mapModeSwitching, setMapModeSwitching] = useState(false)
   const [recenterKey, setRecenterKey] = useState(0)
   const [pendingPosition, setPendingPosition] = useState<{ latitude: number; longitude: number } | null>(null)
   const [previewWeather, setPreviewWeather] = useState<WeatherData | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const mapRef = useRef<L.Map | null>(null)
+  const mapModeSwitchTimeout = useRef<number | null>(null)
   const facilityController = useRef<AbortController | null>(null)
   const searchFacilitiesRef = useRef<() => Promise<void>>(async () => {})
   const automaticSearchKey = useRef('')
@@ -202,7 +204,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
           }) ?? categories[0]
           return {
             id: String(element.id),
-            name: tags.name || tags['name:en'] || categoryLabels[category],
+            name: tags.name || tags['name:en'] || 'Unnamed facility',
             category,
             latitude,
             longitude,
@@ -239,6 +241,9 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }, [city.latitude, city.longitude, categories.length])
 
   useEffect(() => () => facilityController.current?.abort(), [])
+  useEffect(() => () => {
+    if (mapModeSwitchTimeout.current !== null) window.clearTimeout(mapModeSwitchTimeout.current)
+  }, [])
 
   useEffect(() => {
     if (!pendingPosition) {
@@ -365,7 +370,19 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
           {mapLoading && mapMode === '2d' && <div className="map-loading">Loading map tiles…</div>}
           {tileError && mapMode === '2d' && <div className="map-tile-error"><AlertCircle /> Map tiles could not be loaded. Check your connection.</div>}
           <div className="map-toolbar">
-            <button className={`secondary-btn map-mode-toggle ${mapMode === '3d' ? 'active' : ''}`} onClick={() => { setMessage(''); setMapMode(mode => mode === '2d' ? '3d' : '2d') }} aria-label={mapMode === '2d' ? 'Enable 3D terrain map' : 'Return to 2D safety map'}>{mapMode === '2d' ? '3D terrain' : '2D map'}</button>
+            <button className={`secondary-btn map-mode-toggle ${mapMode === '3d' ? 'active' : ''}`} disabled={mapModeSwitching} onClick={() => {
+              setMessage('')
+              if (mapMode === '2d') {
+                setMapModeSwitching(true)
+                mapModeSwitchTimeout.current = window.setTimeout(() => {
+                  mapModeSwitchTimeout.current = null
+                  setMapModeSwitching(false)
+                  setMapMode('3d')
+                }, 300)
+                return
+              }
+              setMapMode('2d')
+            }} aria-label={mapModeSwitching ? 'Preparing 3D terrain map' : mapMode === '2d' ? 'Enable 3D terrain map' : 'Return to 2D safety map'}>{mapModeSwitching ? 'Preparing 3D…' : mapMode === '2d' ? '3D terrain' : '2D map'}</button>
             <button className="icon-btn" onClick={() => mapMode === '2d' ? mapRef.current?.setView(referencePoint, 11) : setRecenterKey(key => key + 1)} aria-label="Recenter map"><LocateFixed /></button>
             <button className="icon-btn" onClick={() => setFullscreen(value => !value)} aria-label={fullscreen ? 'Exit full screen' : 'Enter full screen'}>{fullscreen ? <X /> : <MapPin />}</button>
           </div>
