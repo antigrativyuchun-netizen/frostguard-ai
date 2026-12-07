@@ -12,4 +12,7 @@ describe('winter risk engine', () => {
   it('returns Low when no elevated factors are present', () => {
     expect(assessWinterRisk({ temperature: 5, wind: 10, snowfall: 0, fetchedAt: Date.now() }).level).toBe('Low')
   })
+  it('returns Unknown when required weather fields are missing', () => {
+    expect(assessWinterRisk({ temperature: null, wind: null, gust: null, snowfall: null, fetchedAt: Date.now() }).level).toBe('Unknown')
+  })
 })

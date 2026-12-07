@@ -3,6 +3,9 @@ export function assessWinterRisk(w: Partial<{ temperature: number | null; wind: 
   if (w.fetchedAt == null || Date.now() - w.fetchedAt > 60 * 60 * 1000) {
     return { level: 'Unknown' as RiskLevel, score: 0, factors: ['Weather data is missing or older than one hour'], actions: ['Check official local weather information before travel'] }
   }
+  if (w.temperature == null && w.wind == null && w.gust == null && w.snowfall == null) {
+    return { level: 'Unknown' as RiskLevel, score: 0, factors: ['Required weather inputs are missing'], actions: ['Check official local weather information before travel'] }
+  }
   const factors: string[] = []
   let score = 0
   if (w.temperature != null && w.temperature <= -15) { score += 3; factors.push('Extreme cold') }

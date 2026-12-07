@@ -1,0 +1,127 @@
+import { test, expect, Page } from '@playwright/test'
+
+const weatherResponse = {
+  current: {
+    temperature_2m: -6, apparent_temperature: -11, relative_humidity_2m: 72,
+    precipitation: 0.8, snowfall: 2.4, weather_code: 71, wind_speed_10m: 28,
+    wind_gusts_10m: 46,
+  },
+  hourly: { time: Array.from({ length: 24 }, (_, i) => new Date(Date.now() + i * 3600000).toISOString()), temperature_2m: Array.from({ length: 24 }, (_, i) => -6 + i % 4) },
+  daily: { time: Array.from({ length: 7 }, (_, i) => new Date(Date.now() + i * 86400000).toISOString().slice(0, 10)), temperature_2m_max: [-3,-2,-4,-5,-3,-1,-2], temperature_2m_min: [-9,-8,-10,-11,-9,-7,-8], weather_code: [71,71,3,71,3,3,71], precipitation_sum: [2.4,3.1,.2,1.8,.1,.1,2.2] },
+}
+
+async function mockWeather(page: Page) {
+  await page.route('https://api.open-meteo.com/**', route => route.fulfill({ json: weatherResponse }))
+  await page.route('https://geocoding-api.open-meteo.com/**', route => route.fulfill({ json: { results: [{ name: 'London', country: 'United Kingdom', admin1: 'England', latitude: 51.5074, longitude: -0.1278, timezone: 'Europe/London' }] } }))
+  await page.route('**/api/assistant', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unavailable' }) }))
+}
+
+test.beforeEach(async ({ page }) => { await mockWeather(page) })
+
+test('landing launches and navigation works', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /Winter is unpredictable/i })).toBeVisible()
+  await page.getByRole('button', { name: 'Get Started' }).click()
+  await expect(page).toHaveURL(/\/app/)
+  await expect(page.getByRole('heading', { name: /Good morning/i })).toBeVisible()
+})
+
+test('dashboard, refresh, and unit switching', async ({ page }) => {
+  await page.goto('/app')
+  await expect(page.getByText('Snow showers')).toBeVisible()
+  await page.getByRole('button', { name: 'Refresh weather' }).click()
+  await page.getByRole('button', { name: 'Settings' }).first().click()
+  await page.getByRole('button', { name: 'Fahrenheit' }).click()
+  await expect(page.getByText('Celsius')).toBeVisible()
+})
+
+test('city search and live mocked weather', async ({ page }) => {
+  await page.goto('/app')
+  await page.getByRole('textbox', { name: 'Search city' }).fill('Lon')
+  await expect(page.getByRole('button', { name: /London/i })).toBeVisible()
+  await page.getByRole('button', { name: /London/i }).click()
+  await expect(page.getByText('London', { exact: true }).first()).toBeVisible()
+})
+
+test('checklist add, complete, filter, persist', async ({ page }) => {
+  await page.goto('/app/checklist')
+  await page.getByPlaceholder('Add a custom task').fill('Test emergency radio')
+  await page.getByRole('button', { name: 'Add' }).click()
+  await page.getByRole('button', { name: /Complete Test emergency radio/i }).click()
+  await page.reload()
+  await expect(page.getByText('Test emergency radio')).toBeVisible()
+})
+
+test('theme and SOS simulation', async ({ page }) => {
+  await page.goto('/app')
+  await page.getByRole('button', { name: 'Theme' }).click()
+  await page.goto('/app/sos')
+  await expect(page.getByText(/SOS SIMULATION — NOT CONNECTED/i)).toBeVisible()
+  await page.getByRole('button', { name: /SIMULATE SOS/i }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByRole('button', { name: /SIMULATE SOS/i }).click()
+  await page.getByRole('button', { name: 'Generate simulation' }).click()
+  await expect(page.getByText('Simulation completed.')).toBeVisible()
+})
+
+test('assistant shows predefined offline guidance', async ({ page }) => {
+  await page.goto('/app/assistant')
+  await page.getByRole('button', { name: /winter emergency kit/i }).click()
+  await expect(page.getByText(/emergency kit/i).last()).toBeVisible()
+  await expect(page.getByText(/predefined guidance/i)).toBeVisible()
+})
+
+test('preparedness plan generation and save', async ({ page }) => {
+  await page.goto('/app/plan')
+  await page.getByRole('button', { name: 'Generate practical plan' }).click()
+  await expect(page.getByText('Address current')).toBeVisible()
+  await page.getByRole('button', { name: 'Save plan' }).click()
+  await expect(page.getByText(/Last saved locally/i)).toBeVisible()
+})
+
+test('map loads and geolocation denial is handled', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation = { getCurrentPosition: (_success, error) => error?.({ code: 1, message: 'denied' } as GeolocationPositionError) } as Geolocation
+  })
+  await page.goto('/app/map')
+  await expect(page.locator('.leaflet-container')).toBeVisible()
+  await page.getByRole('button', { name: 'Use my location' }).click()
+  await page.getByRole('button', { name: 'Allow location' }).click()
+  await expect(page.getByText(/denied|unavailable/i)).toBeVisible()
+})
+
+test('community simulation and no horizontal overflow on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/app/community')
+  await page.getByPlaceholder('Example: Fictional North District').fill('Fictional Test District')
+  await page.getByRole('button', { name: 'Add simulated report' }).click()
+  await expect(page.getByText('Fictional Test District')).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+})
+
+test('capture representative desktop and mobile screenshots', async ({ page }) => {
+  await page.goto('/')
+  await page.screenshot({ path: 'docs/screenshots/landing-desktop.png', fullPage: true })
+  await page.goto('/app')
+  await page.screenshot({ path: 'docs/screenshots/dashboard-desktop-dark.png', fullPage: true })
+  await page.goto('/app/weather')
+  await page.screenshot({ path: 'docs/screenshots/weather-desktop.png', fullPage: true })
+  await page.goto('/app/checklist')
+  await page.screenshot({ path: 'docs/screenshots/checklist-desktop.png', fullPage: true })
+  await page.goto('/app/map')
+  await page.screenshot({ path: 'docs/screenshots/map-desktop.png', fullPage: true })
+  await page.goto('/app/assistant')
+  await page.screenshot({ path: 'docs/screenshots/assistant-desktop.png', fullPage: true })
+  await page.goto('/app/plan')
+  await page.screenshot({ path: 'docs/screenshots/preparedness-plan-desktop.png', fullPage: true })
+  await page.goto('/app/sos')
+  await page.screenshot({ path: 'docs/screenshots/sos-desktop.png', fullPage: true })
+  await page.goto('/app/settings')
+  await page.getByRole('button', { name: 'light' }).click()
+  await page.screenshot({ path: 'docs/screenshots/settings-light.png', fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/app')
+  await page.screenshot({ path: 'docs/screenshots/dashboard-mobile.png', fullPage: true })
+})

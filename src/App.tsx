@@ -1,12 +1,11 @@
-import { lazy, Suspense, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle, Bell, BookOpen, Check, ChevronRight, CloudSnow, Compass,
   HeartPulse, Home, Info, Map, Menu, MessageCircle, Moon, Settings, Shield,
-  Sun, ThermometerSnowflake, X,
+  Sun, ThermometerSnowflake, X, ClipboardList, RefreshCw,
 } from 'lucide-react'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
 import type { City, Theme, Unit, WeatherData } from './types'
 import { DEFAULT_CITY, fetchWeather, getCachedWeather, searchCities } from './services/weather.service'
 import { assessWinterRisk } from './utils/risk-engine'
@@ -15,6 +14,7 @@ import { askAssistant, type ChatMessage } from './services/assistant.service'
 import './App.css'
 
 const SafetyMap = lazy(() => import('./pages/SafetyMap'))
+const WeatherCharts = lazy(() => import('./components/charts/WeatherCharts'))
 
 type Prefs = { theme: Theme; unit: Unit; reduced: boolean; city: City }
 const defaultPrefs: Prefs = { theme: 'dark', unit: 'celsius', reduced: false, city: DEFAULT_CITY }
@@ -25,7 +25,7 @@ function usePrefs() {
   useEffect(() => {
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
     const theme = prefs.theme === 'system' ? (systemDark ? 'dark' : 'light') : prefs.theme
-    document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.theme = theme 
   }, [prefs.theme])
   return [prefs, setPrefs] as const
 }
@@ -39,27 +39,34 @@ function AppShell() {
   const [mobileMenu, setMobileMenu] = useState(false)
   const [cityQuery, setCityQuery] = useState('')
   const [cityResults, setCityResults] = useState<City[]>([])
-  const [weather, setWeather] = useState<WeatherData | null>(null)
+  const [weather, setWeather] = useState<WeatherData | null>(() => getCachedWeather())
   const [loadingWeather, setLoadingWeather] = useState(true)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const weatherController = useRef<AbortController | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
 
   useEffect(() => {
     let active = true
-    const cached = getCachedWeather()
-    if (cached?.city?.name) { setWeather(cached); setLoadingWeather(false) }
-    fetchWeather(prefs.city).then(w => { if (active) setWeather(w); }).catch(() => {
-      if (active && !cached) setWeather(demoWeather(prefs.city))
-    }).finally(() => { if (active) setLoadingWeather(false) })
-    return () => { active = false }
-  }, [prefs.city])
+    weatherController.current?.abort()
+    const controller = new AbortController()
+    weatherController.current = controller
+    const timeout = window.setTimeout(() => controller.abort(), 12_000)
+    fetchWeather(prefs.city, controller.signal).then(w => { if (active) setWeather(w) }).catch(error => {
+      if (active && !(error instanceof DOMException && error.name === 'AbortError')) {
+        setWeather(current => current?.city.name === prefs.city.name ? current : demoWeather(prefs.city))
+      }
+    }).finally(() => { if (active) setLoadingWeather(false); window.clearTimeout(timeout) })
+    return () => { active = false; controller.abort(); window.clearTimeout(timeout) }
+  }, [prefs.city, refreshKey])
 
   useEffect(() => {
-    if (!cityQuery.trim()) { setCityResults([]); return }
+    if (!cityQuery.trim()) return
+    const controller = new AbortController()
     const timer = window.setTimeout(async () => {
-      try { setCityResults(await searchCities(cityQuery)) } catch { setCityResults([]) }
+      try { setCityResults(await searchCities(cityQuery, controller.signal)) } catch { if (!controller.signal.aborted) setCityResults([]) }
     }, 350)
-    return () => window.clearTimeout(timer)
+    return () => { window.clearTimeout(timer); controller.abort() }
   }, [cityQuery])
 
   const selectCity = (city: City) => {
@@ -71,7 +78,7 @@ function AppShell() {
   const unit = prefs.unit === 'fahrenheit' ? '°F' : '°C'
   const nav = [
     ['/app', 'Overview', Home], ['/app/weather', 'Weather', ThermometerSnowflake],
-    ['/app/checklist', 'Checklist', Check], ['/app/map', 'Safety map', Map],
+    ['/app/checklist', 'Checklist', Check], ['/app/plan', 'Winter plan', ClipboardList], ['/app/map', 'Safety map', Map],
     ['/app/assistant', 'AI assistant', MessageCircle], ['/app/sos', 'SOS demo', AlertTriangle],
     ['/app/community', 'Community', HeartPulse], ['/app/resources', 'Resources', BookOpen],
   ] as const
@@ -109,9 +116,10 @@ function AppShell() {
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
               <Routes>
-                <Route path="" element={<Dashboard weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
+                <Route path="" element={<Dashboard weather={weather} loading={loadingWeather} unit={unit} convert={conversion} onRefresh={() => setRefreshKey(v => v + 1)} />} />
                 <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
                 <Route path="checklist" element={<ChecklistPage />} />
+                <Route path="plan" element={<PlanPage weather={weather} />} />
                 <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={weather?.city ?? prefs.city} /></Suspense>} />
                 <Route path="assistant" element={<AssistantPage />} />
                 <Route path="sos" element={<SOSPage weather={weather} />} />
@@ -143,15 +151,17 @@ function WeatherStatus({ weather }: { weather: WeatherData | null }) {
   return <div className="weather-status">{weather.demo ? <span className="demo-badge">DEMO DATA</span> : weather.cached ? <span className="demo-badge muted">CACHED</span> : <span className="live-badge">LIVE</span>}<span>Updated {new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
 }
 
-function Dashboard({ weather, loading, unit, convert }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string }) {
+function Dashboard({ weather, loading, unit, convert, onRefresh }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
   const navigate = useNavigate()
-  const checklist = loadJson<Record<string, boolean>>(KEYS.checklist, {})
-  const completed = Object.values(checklist).filter(Boolean).length
+  const checklist = loadJson<Array<{ done?: boolean }>>(KEYS.checklist, [])
+  const completed = checklist.filter(item => item.done).length
+  const total = checklist.length || 8
+  const preparedness = Math.round(completed / total * 100)
   const risk = assessWinterRisk(weather ?? {})
   const chartData = weather?.hourly.slice(0, 12).map(h => ({ time: new Date(h.time).toLocaleTimeString([], { hour: '2-digit' }), temp: typeof h.temperature === 'number' ? convert(h.temperature) : null })) ?? []
   const riskColor = risk.level === 'Low' ? 'success' : risk.level === 'Moderate' ? 'warning' : risk.level === 'Unknown' ? 'muted' : 'danger'
   return <div className="dashboard">
-    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>Good morning, stay prepared.</h1></div><WeatherStatus weather={weather} /></div>
+    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>Good morning, stay prepared.</h1></div><div className="heading-actions"><WeatherStatus weather={weather} /><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
     {loading && <div className="loading-banner">Loading live weather…</div>}
     <section className="weather-grid">
       <article className="card hero-weather">
@@ -164,21 +174,21 @@ function Dashboard({ weather, loading, unit, convert }: { weather: WeatherData |
       </article>
       <article className={`card risk-card ${riskColor}`}>
         <div className="card-head"><div><span>WINTER RISK</span><h3>Educational estimate</h3></div><Shield /></div>
-        <div className="risk-ring"><div><strong>{risk.level}</strong><span>{risk.score}/10</span></div></div>
+        <div className="risk-ring" role="img" aria-label={`${risk.level} educational winter risk, score ${risk.score} out of 10`} style={{ background: `conic-gradient(${risk.level === 'Low' ? 'var(--success)' : risk.level === 'Moderate' ? 'var(--warning)' : risk.level === 'Unknown' ? 'var(--muted)' : 'var(--danger)'} 0 ${Math.min(100, risk.score * 10)}%, rgba(148,163,184,.12) ${Math.min(100, risk.score * 10)}%)` }}><div><strong>{risk.level}</strong><span>{risk.score}/10</span></div></div>
         <p>{risk.factors[0]}</p>
         <button className="text-link" onClick={() => navigate('/app/weather')}>View risk details <ChevronRight /></button>
       </article>
     </section>
     <section className="dashboard-grid">
       <article className="card preparedness">
-        <div className="card-head"><div><span>PREPAREDNESS</span><h3>Safety checklist</h3></div><span className="progress-number">{Math.min(100, completed * 8)}%</span></div>
-        <div className="progress"><span style={{ width: `${Math.min(100, completed * 8)}%` }} /></div>
+        <div className="card-head"><div><span>PREPAREDNESS</span><h3>Safety checklist</h3></div><span className="progress-number">{preparedness}%</span></div>
+        <div className="progress"><span style={{ width: `${preparedness}%` }} /></div>
         <p>{completed} items completed. Complete essential tasks before severe weather.</p>
         <button className="secondary-btn" onClick={() => navigate('/app/checklist')}>Open checklist</button>
       </article>
       <article className="card forecast-card">
         <div className="card-head"><div><span>7-DAY FORECAST</span><h3>Temperature trend</h3></div></div>
-        <div className="chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartData}><XAxis dataKey="time" tick={{ fill: '#94A3B8', fontSize: 11 }} /><YAxis tick={{ fill: '#94A3B8', fontSize: 11 }} /><Tooltip /><Line type="monotone" dataKey="temp" stroke="#38BDF8" strokeWidth={3} dot={false} /></LineChart></ResponsiveContainer></div>
+        <Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={chartData} dataKey="temp" /></Suspense>
       </article>
       <article className="card quick-card">
         <div className="card-head"><div><span>QUICK ACTIONS</span><h3>Stay ready</h3></div></div>
@@ -195,7 +205,7 @@ function Landing() {
     <nav className="landing-nav"><Logo /><div><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><button className="primary-btn" onClick={() => navigate('/app')}>Open app</button></div></nav>
     <header className="hero">
       <div className="hero-copy"><span className="winter-pill"><CloudSnow /> WINTER SAFETY INTELLIGENCE</span><h1>Winter is unpredictable.<br /><em>Your safety shouldn't be.</em></h1><p>Weather intelligence, practical preparedness, and emergency simulations—designed to help you stay warm, aware, and safe.</p><div className="hero-actions"><button className="primary-btn" onClick={() => navigate('/app')}>Get Started <ChevronRight /></button><a className="secondary-btn" href="#features">Explore Features</a></div></div>
-      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>LIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Tashkent, Uzbekistan</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Educational risk estimate</span></div></div><div className="preview-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={[2, 4, 3, 5, 4, 6, 7].map((v, i) => ({ v, i }))}><Bar dataKey="v" fill="#38BDF8" radius={4} /></BarChart></ResponsiveContainer></div></div></div>
+      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>ILLUSTRATIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Tashkent, Uzbekistan</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Illustrative educational estimate</span></div></div><div className="preview-chart"><Suspense fallback={<div />}><WeatherCharts variant="bar" data={[2, 4, 3, 5, 4, 6, 7].map((v, i) => ({ v, i }))} dataKey="v" /></Suspense></div></div></div>
     </header>
     <section className="feature-band" id="features"><p>Built for winter readiness</p><div><article><Shield /><h3>Know the risks</h3><span>Transparent weather risk estimates</span></article><article><Check /><h3>Prepare with confidence</h3><span>Actionable safety checklists</span></article><article><Map /><h3>Explore safely</h3><span>Consent-based location tools</span></article><article><MessageCircle /><h3>Get guidance</h3><span>Educational offline safety assistant</span></article></div></section>
     <section className="how-section" id="how"><p className="eyebrow">HOW IT WORKS</p><h2>Three steps toward better winter readiness</h2><div><article><b>01</b><h3>Check conditions</h3><p>View live weather and a clearly labeled educational risk estimate.</p></article><article><b>02</b><h3>Prepare essentials</h3><p>Track home, travel, vehicle, and family preparedness tasks.</p></article><article><b>03</b><h3>Practice calmly</h3><p>Use clearly identified simulations to understand response planning.</p></article></div></section>
@@ -211,8 +221,80 @@ function WeatherPage({ weather, loading, convert }: { weather: WeatherData | nul
     {loading && <div className="loading-banner">Loading live weather…</div>}
     <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>7-DAY OUTLOOK</span><h3>{weather?.city.name}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => <div key={day.date}><b>{new Date(day.date + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</b><CloudSnow /><strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span></div>)}</div></article>
       <article className="card"><div className="card-head"><div><span>RISK ASSESSMENT</span><h3>{risk.level} risk</h3></div><Shield /></div><p className="risk-notice">Educational estimate only—not an official emergency warning.</p><ul className="factor-list">{risk.factors.map(f => <li key={f}><Info />{f}</li>)}</ul><h4>Suggested actions</h4><ul>{risk.actions.map(a => <li key={a}><Check />{a}</li>)}</ul><a className="official-link" href="https://www.weather.gov/" target="_blank" rel="noreferrer">Official weather & emergency information <ChevronRight /></a></article></div>
-    <article className="card wide-chart"><div className="card-head"><div><span>TEMPERATURE TREND</span><h3>Next 12 hours</h3></div></div><div className="chart tall"><ResponsiveContainer width="100%" height="100%"><LineChart data={windData}><XAxis dataKey="time" tick={{ fill: '#94A3B8' }} /><YAxis tick={{ fill: '#94A3B8' }} /><Tooltip /><Line type="monotone" dataKey="value" stroke="#8B5CF6" strokeWidth={3} /></LineChart></ResponsiveContainer></div></article>
+    <article className="card wide-chart"><div className="card-head"><div><span>TEMPERATURE TREND</span><h3>Next 12 hours</h3></div></div><Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={windData} dataKey="value" tall color="#8B5CF6" /></Suspense></article>
   </div>
+}
+
+type PlanItem = { id: string; title: string; detail: string; done: boolean }
+type SavedPlan = { activity: string; items: PlanItem[]; createdAt: string }
+
+function PlanPage({ weather }: { weather: WeatherData | null }) {
+  const [saved, setSaved] = useState<SavedPlan | null>(() => loadJson<SavedPlan | null>(KEYS.plan, null))
+  const [activity, setActivity] = useState(() => saved?.activity ?? 'Preparing for a winter storm')
+  const [items, setItems] = useState<PlanItem[]>(() => saved?.items ?? [])
+
+  const generate = () => {
+    const risk = assessWinterRisk(weather ?? {})
+    const base: PlanItem[] = [
+      { id: 'alerts', title: 'Check official local information', detail: 'Review weather alerts and local authority guidance before making decisions.', done: false },
+      { id: 'phone', title: 'Charge communication devices', detail: 'Keep phones and essential batteries charged.', done: false },
+      { id: 'supplies', title: 'Prepare emergency supplies', detail: 'Include water, shelf-stable food, medication, warm clothing, and a flashlight.', done: false },
+    ]
+    const byActivity: Record<string, PlanItem[]> = {
+      'Staying at home': [{ id: 'home-heat', title: 'Confirm safe heating and pipes', detail: 'Review heating safety and insulate exposed pipes where appropriate.', done: false }, { id: 'alarms', title: 'Test smoke and CO alarms', detail: 'Use manufacturer guidance and replace batteries when needed.', done: false }],
+      'Walking outdoors': [{ id: 'layers', title: 'Plan warm, visible clothing', detail: 'Use layers, waterproof footwear, and reduce avoidable exposure.', done: false }, { id: 'route', title: 'Share your route and return time', detail: 'Tell a trusted person before extended outdoor activity.', done: false }],
+      'Traveling by car': [{ id: 'vehicle', title: 'Prepare a winter vehicle kit', detail: 'Include blankets, water, food, traction aids, and a charged phone.', done: false }, { id: 'roads', title: 'Check official road conditions', detail: 'Do not assume a route is safe from ice or flooding.', done: false }],
+      'Preparing for a winter storm': [{ id: 'kit', title: 'Refresh the emergency kit', detail: 'Check food, water, medication, and essential supplies.', done: false }, { id: 'backup', title: 'Plan for power interruptions', detail: 'Use safe backup power and never operate combustion engines indoors.', done: false }],
+      'Helping family members prepare': [{ id: 'check-ins', title: 'Create a regular check-in plan', detail: 'Agree on a support schedule and safe communication method.', done: false }, { id: 'needs', title: 'Confirm individual essential needs', detail: 'Review medication, mobility, heating, and food requirements without making assumptions.', done: false }],
+    }
+    const weatherItem: PlanItem = {
+      id: 'weather-factor',
+      title: `Address current ${risk.level.toLowerCase()} risk factors`,
+      detail: risk.factors.join('. ') + '. These are educational indicators, not official warnings.',
+      done: false,
+    }
+    setItems([...base, ...(byActivity[activity] ?? []), weatherItem])
+  }
+
+  const save = () => {
+    const plan: SavedPlan = { activity, items, createdAt: new Date().toISOString() }
+    setSaved(plan)
+    saveJson(KEYS.plan, plan)
+  }
+  const exportPlan = () => {
+    const text = `FrostGuard Winter Preparedness Plan\nActivity: ${activity}\nWeather factors: ${assessWinterRisk(weather ?? {}).factors.join('; ')}\n\n${items.map(item => `${item.done ? '[x]' : '[ ]'} ${item.title} — ${item.detail}`).join('\n')}\n\nEducational guidance only. Completing this plan does not guarantee safety.`
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'frostguard-winter-preparedness-plan.txt'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  const progress = items.length ? Math.round(items.filter(item => item.done).length / items.length * 100) : 0
+  return (
+    <div className="plan-page">
+      <div className="page-heading"><div><p className="eyebrow">PERSONALIZED PREPARATION</p><h1>Winter Preparedness Plan</h1></div>{items.length > 0 && <button className="secondary-btn" onClick={() => window.print()}>Print / save PDF</button>}</div>
+      <div className="plan-layout">
+        <article className="card plan-builder">
+          <div className="card-head"><div><span>BUILD YOUR PLAN</span><h3>Choose an activity</h3></div><ClipboardList /></div>
+          <label>What are you preparing for?<select value={activity} onChange={e => setActivity(e.target.value)}>{Object.keys({
+            'Staying at home': 1, 'Walking outdoors': 1, 'Traveling by car': 1, 'Preparing for a winter storm': 1, 'Helping family members prepare': 1,
+          }).map(option => <option key={option}>{option}</option>)}</select></label>
+          <button className="primary-btn w-full" onClick={generate}>Generate practical plan</button>
+          <p className="small-note">Rules-based guidance. Completion does not guarantee safety.</p>
+        </article>
+        <article className="card plan-output">
+          <div className="card-head"><div><span>YOUR PLAN</span><h3>{activity}</h3></div><span className="progress-number">{progress}%</span></div>
+          {items.length === 0 ? <div className="chat-empty"><ClipboardList /><h3>No plan generated yet</h3><p>Choose an activity and generate an educational checklist.</p></div> : <>
+            <div className="progress"><span style={{ width: `${progress}%` }} /></div>
+            {items.map(item => <label className={`plan-item ${item.done ? 'done' : ''}`} key={item.id}><input type="checkbox" checked={item.done} onChange={e => setItems(current => current.map(entry => entry.id === item.id ? { ...entry, done: e.target.checked } : entry))} /><span><b>{item.title}</b><small>{item.detail}</small></span></label>)}
+            <div className="plan-actions"><button className="secondary-btn" onClick={save}>Save plan</button><button className="secondary-btn" onClick={exportPlan}>Export plan</button></div>
+            {saved && <p className="small-note">Last saved locally: {new Date(saved.createdAt).toLocaleString()}</p>}
+          </>}
+        </article>
+      </div>
+    </div>
+  )
 }
 
 const checklistSeed = [
@@ -223,30 +305,53 @@ type ChecklistItem = { id: string; category: string; title: string; done: boolea
 function ChecklistPage() {
   const [items, setItems] = useState<ChecklistItem[]>(() => { const saved = loadJson<ChecklistItem[] | null>(KEYS.checklist, null); return saved ?? checklistSeed.map(([category, title], i) => ({ id: String(i), category, title, done: false })) })
   const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all')
+  const [category, setCategory] = useState('All')
+  const [search, setSearch] = useState('')
   const [custom, setCustom] = useState('')
   useEffect(() => saveJson(KEYS.checklist, items), [items])
-  const shown = items.filter(i => filter === 'all' || (filter === 'completed' ? i.done : !i.done))
+  const shown = items.filter(i =>
+    (filter === 'all' || (filter === 'completed' ? i.done : !i.done)) &&
+    (category === 'All' || i.category === category) &&
+    i.title.toLowerCase().includes(search.toLowerCase())
+  )
   const progress = items.length ? Math.round(items.filter(i => i.done).length / items.length * 100) : 0
   const categories = [...new Set(items.map(i => i.category))]
   const add = () => { if (!custom.trim()) return; setItems(v => [...v, { id: crypto.randomUUID(), category: 'Emergency supplies', title: custom.trim(), done: false, custom: true }]); setCustom('') }
   return <div><div className="page-heading"><div><p className="eyebrow">PREPAREDNESS</p><h1>Winter safety checklist</h1></div><button className="danger-outline" onClick={() => { if (confirm('Reset all checklist items?')) setItems(v => v.map(i => ({ ...i, done: false }))) }}>Reset</button></div>
-    <div className="checklist-layout"><article className="card checklist-main"><div className="checklist-toolbar"><div className="segmented">{(['all', 'incomplete', 'completed'] as const).map(f => <button className={filter === f ? 'active' : ''} onClick={() => setFilter(f)} key={f}>{f}</button>)}</div><div className="add-item"><input value={custom} onChange={e => setCustom(e.target.value)} placeholder="Add a custom task" onKeyDown={e => e.key === 'Enter' && add()} /><button onClick={add}>Add</button></div></div>
+    <div className="checklist-layout"><article className="card checklist-main"><div className="checklist-toolbar"><div className="segmented">{(['all', 'incomplete', 'completed'] as const).map(f => <button className={filter === f ? 'active' : ''} onClick={() => setFilter(f)} key={f}>{f}</button>)}</div><div className="checklist-filters"><input aria-label="Search checklist" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tasks" /><select aria-label="Filter by category" value={category} onChange={e => setCategory(e.target.value)}><option>All</option>{categories.map(c => <option key={c}>{c}</option>)}</select></div><div className="add-item"><input value={custom} onChange={e => setCustom(e.target.value)} placeholder="Add a custom task" onKeyDown={e => e.key === 'Enter' && add()} /><button onClick={add}>Add</button></div></div>
       <div className="progress"><span style={{ width: `${progress}%` }} /></div><p className="progress-label">{progress}% complete · {items.filter(i => i.done).length} of {items.length} tasks</p>
-      {shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`Toggle ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div>{item.custom && <button className="icon-btn delete" onClick={() => setItems(v => v.filter(i => i.id !== item.id))}><X /></button>}</div>)}
+      {shown.length === 0
+        ? <div className="checklist-empty"><Check /><h3>No matching tasks</h3><p>Change the filters or add a custom item.</p></div>
+        : shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`${item.done ? 'Uncomplete' : 'Complete'} ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div>{item.custom && <button className="icon-btn delete" aria-label={`Delete ${item.title}`} onClick={() => setItems(v => v.filter(i => i.id !== item.id))}><X /></button>}</div>)}
     </article><aside><article className="card"><div className="card-head"><div><span>CATEGORY PROGRESS</span><h3>Your coverage</h3></div></div>{categories.map(c => { const group = items.filter(i => i.category === c); const pct = Math.round(group.filter(i => i.done).length / group.length * 100); return <div className="category-stat" key={c}><div><b>{c}</b><span>{pct}%</span></div><div className="progress"><span style={{ width: `${pct}%` }} /></div></div> })}</article><article className="card recommendation"><Shield /><div><b>Next best action</b><p>{items.find(i => !i.done)?.title ?? 'All essential tasks completed.'}</p></div></article></aside></div>
   </div>
 }
 
 function AssistantPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>(() => loadJson<ChatMessage[]>(KEYS.chat, []))
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [status, setStatus] = useState<'Live AI' | 'Offline Safety Guide'>('Offline Safety Guide')
+  const [status, setStatus] = useState<'Live Gemini' | 'Offline Safety Guide' | 'Service unavailable'>('Offline Safety Guide')
   const prompts = ['How can I prepare for a winter storm?', 'What should I include in a winter emergency kit?', 'How can I prepare my home for freezing weather?', 'What should I check before traveling in winter?']
-  const send = async (text = input) => { const clean = text.trim(); if (!clean || loading) return; const next = [...messages, { role: 'user' as const, content: clean }]; setMessages(next); setInput(''); setLoading(true); try { const result = await askAssistant(next); setMessages([...next, { role: 'assistant', content: result.content }]); setStatus(result.offline ? 'Offline Safety Guide' : 'Live AI') } catch { setMessages([...next, { role: 'assistant', content: 'The safety guide could not respond. Try a prepared prompt.' }]) } finally { setLoading(false) } }
-  return <div><div className="page-heading"><div><p className="eyebrow">GENERAL EDUCATIONAL GUIDANCE</p><h1>Safety assistant</h1></div><span className={`ai-status ${status === 'Live AI' ? 'live' : ''}`}>{status === 'Live AI' ? <><span />Live AI</> : <><Shield />Offline Safety Guide — predefined guidance, not a live AI model</>}</span></div>
+  useEffect(() => saveJson(KEYS.chat, messages), [messages])
+  const send = async (text = input) => {
+    const clean = text.trim()
+    if (!clean || loading) return
+    const next = [...messages, { role: 'user' as const, content: clean }]
+    setMessages(next)
+    setInput('')
+    setLoading(true)
+    const result = await askAssistant(next)
+    setMessages([...next, { role: 'assistant', content: result.content }])
+    setStatus(result.mode === 'live' ? 'Live Gemini' : result.mode === 'offline' ? 'Offline Safety Guide' : 'Service unavailable')
+    setLoading(false)
+  }
+  const retry = () => { if (messages.length) send(messages[messages.length - 2]?.role === 'user' ? messages[messages.length - 2].content : '') }
+  const copyLast = async () => { const last = [...messages].reverse().find(message => message.role === 'assistant'); if (last) await navigator.clipboard?.writeText(last.content) }
+  const clearConversation = () => { setMessages([]); setStatus('Offline Safety Guide'); saveJson(KEYS.chat, []) }
+  return <div><div className="page-heading"><div><p className="eyebrow">GENERAL EDUCATIONAL GUIDANCE</p><h1>Safety assistant</h1></div><span className={`ai-status ${status === 'Live Gemini' ? 'live' : status === 'Service unavailable' ? 'unavailable' : ''}`}>{status === 'Live Gemini' ? <><span />Live Gemini</> : status === 'Service unavailable' ? <><Info />Service unavailable — rules-based fallback shown</> : <><Shield />Offline Safety Guide — predefined guidance, not a live AI model</>}</span></div>
     <div className="chat-layout"><aside className="card prompt-panel"><div className="assistant-identity"><div>AI</div><span><b>FrostGuard Guide</b><small>Winter preparedness</small></span></div><h3>Suggested questions</h3>{prompts.map(p => <button key={p} onClick={() => send(p)}>{p}<ChevronRight /></button>)}</aside>
-      <article className="card chat-card"><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><MessageCircle /><h3>How can I help you prepare?</h3><p>Ask about winter storms, emergency kits, home safety, travel, or supporting family.</p></div>}{messages.map((m, i) => <div key={i} className={`message ${m.role}`}>{m.role === 'assistant' && <div className="bot-avatar">AI</div>}<p>{m.content}</p></div>)}{loading && <div className="message assistant"><div className="bot-avatar">AI</div><div className="typing"><span /><span /><span /></div></div>}</div><form className="chat-input" onSubmit={e => { e.preventDefault(); send() }}><input value={input} onChange={e => setInput(e.target.value)} placeholder="Ask a winter safety question…" disabled={loading} /><button type="submit" aria-label="Send"><ChevronRight /></button></form></article></div>
+      <article className="card chat-card"><div className="chat-toolbar"><button className="text-link" onClick={copyLast}>Copy response</button><button className="text-link" onClick={retry} disabled={loading}>Retry</button><button className="text-link" onClick={clearConversation}>Clear conversation</button></div><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><MessageCircle /><h3>How can I help you prepare?</h3><p>Ask about winter storms, emergency kits, home safety, travel, or supporting family.</p></div>}{messages.map((m, i) => <div key={`${m.role}-${i}`} className={`message ${m.role}`}>{m.role === 'assistant' && <div className="bot-avatar">AI</div>}<p>{m.content}</p></div>)}{loading && <div className="message assistant"><div className="bot-avatar">AI</div><div className="typing"><span /><span /><span /></div></div>}</div><form className="chat-input" onSubmit={e => { e.preventDefault(); send() }}><input aria-label="Safety question" value={input} onChange={e => setInput(e.target.value)} placeholder="Ask a winter safety question…" disabled={loading} /><button type="submit" aria-label="Send"><ChevronRight /></button></form></article></div>
   </div>
 }
 
@@ -258,6 +363,11 @@ function SOSPage({ weather }: { weather: WeatherData | null }) {
   const [result, setResult] = useState<SosRecord | null>(null)
   const [history, setHistory] = useState<SosRecord[]>(() => loadJson<SosRecord[]>(KEYS.sos, []))
   useEffect(() => saveJson(KEYS.sos, history), [history])
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [])
   const complete = () => { const record = { id: crypto.randomUUID(), type, created: new Date().toISOString() }; setHistory(v => [record, ...v]); setResult(record); setOpen(false) }
   return (
     <div className="sos-page">

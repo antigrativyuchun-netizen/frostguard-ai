@@ -12,6 +12,8 @@ FrostGuard AI is a responsive winter emergency preparedness application for the 
 - Clearly labeled SOS and community simulations
 - Gemini assistant with offline fallback
 - Searchable safety resource library
+- Personalized Winter Preparedness Plan with save, print, and export
+- Lazy-loaded map and chart routes
 
 ## Local development
 ```bash
@@ -26,6 +28,7 @@ Copy `.env.example` to `.env.local` and set server-only variables:
 ```text
 GEMINI_API_KEY=your_server_side_key
 GEMINI_MODEL=gemini-2.5-flash
+AI_ENDPOINT_ENABLED=false
 ```
 
 Never use a `VITE_` prefix for private credentials.
@@ -36,7 +39,10 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
+npm run test:e2e
 ```
+
+The Playwright suite uses mocked weather and Gemini responses and captures representative screenshots under `docs/screenshots/`.
 
 ## Vercel
 Import the GitHub repository in Vercel, add server-side Gemini environment variables if desired, and deploy. The app remains usable without a key.

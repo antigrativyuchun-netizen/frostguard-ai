@@ -15,6 +15,13 @@ React, TypeScript, Vite, React Router, Framer Motion, Recharts, Leaflet, Open-Me
 ## Challenges and limitations
 Weather, location permissions, network availability, API quotas, and official emergency information vary by region. The project uses transparent demo and cached states rather than presenting unverified data as official.
 
+## Verified quality
+- 8 unit tests passed.
+- 10 Playwright browser tests passed.
+- TypeScript, lint, and production build passed.
+- Live Tashkent Open-Meteo smoke request succeeded.
+- Gemini requires credentials and the live endpoint is disabled by default until abuse protection is configured.
+
 ## What's next
 Authoritative local alerts, localization, and broader validated facility data.
 

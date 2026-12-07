@@ -3,23 +3,26 @@ import type { City, WeatherData } from '../types'
 const CACHE_KEY = 'frostguard.weather.v1'
 export const DEFAULT_CITY: City = { name: 'Tashkent', admin1: 'Tashkent', country: 'Uzbekistan', latitude: 41.2995, longitude: 69.2401, timezone: 'Asia/Tashkent' }
 
-export async function searchCities(query: string): Promise<City[]> {
+export async function searchCities(query: string, signal?: AbortSignal): Promise<City[]> {
   if (!query.trim()) return []
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=en&format=json`
-  const res = await fetch(url)
+  const res = await fetch(url, { signal })
   if (!res.ok) throw new Error('City search is currently unavailable')
   const data = await res.json()
-  return (data.results ?? []).map((r: any) => ({ name: r.name, latitude: r.latitude, longitude: r.longitude, country: r.country, admin1: r.admin1, timezone: r.timezone }))
+  if (!Array.isArray(data?.results)) return []
+  return data.results
+    .filter((r: any) => typeof r?.name === 'string' && Number.isFinite(r?.latitude) && Number.isFinite(r?.longitude))
+    .map((r: any) => ({ name: r.name, latitude: r.latitude, longitude: r.longitude, country: r.country, admin1: r.admin1, timezone: r.timezone }))
 }
 
-export async function fetchWeather(city: City): Promise<WeatherData> {
+export async function fetchWeather(city: City, signal?: AbortSignal): Promise<WeatherData> {
   const params = new URLSearchParams({
     latitude: String(city.latitude), longitude: String(city.longitude),
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m',
     hourly: 'temperature_2m', daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
     timezone: 'auto', forecast_days: '7',
   })
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`)
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal })
   if (!res.ok) throw new Error('Weather service is currently unavailable')
   const d = await res.json()
   const weather: WeatherData = {

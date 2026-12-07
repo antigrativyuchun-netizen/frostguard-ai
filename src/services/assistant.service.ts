@@ -10,17 +10,28 @@ export function offlineAnswer(question: string) {
   return answers.find(([pattern]) => pattern.test(question))?.[1]
     ?? 'Prepare in advance: monitor official weather updates, dress in warm layers, keep charged devices and essential supplies ready, and avoid unnecessary travel when conditions are hazardous.'
 }
-export async function askAssistant(messages: ChatMessage[]): Promise<{ content: string; offline: boolean }> {
+export async function askAssistant(messages: ChatMessage[]): Promise<{ content: string; mode: 'live' | 'offline' | 'unavailable' }> {
+  const controller = new AbortController()
+  const timeout = window.setTimeout(() => controller.abort(), 12_000)
   try {
     const response = await fetch('/api/assistant', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages }),
+      signal: controller.signal,
     })
-    if (!response.ok) throw new Error('AI unavailable')
+    if (!response.ok) {
+      if (response.status === 503) throw new Error('service-unavailable')
+      throw new Error('AI unavailable')
+    }
     const data = await response.json()
-    return { content: data.content, offline: false }
-  } catch {
-    return { content: offlineAnswer(messages.at(-1)?.content ?? ''), offline: true }
+    return { content: data.content, mode: 'live' }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'service-unavailable') {
+      return { content: offlineAnswer(messages.at(-1)?.content ?? ''), mode: 'offline' }
+    }
+    return { content: offlineAnswer(messages.at(-1)?.content ?? ''), mode: 'unavailable' }
+  } finally {
+    window.clearTimeout(timeout)
   }
 }
