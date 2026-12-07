@@ -33,8 +33,8 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Production Safety Map search rendered 100 bounded facility cards and map markers in Tashkent; a selected facility exposed details and directions.
 - Current Tashkent weather rendered on the production dashboard.
 - Latest measured production Lighthouse scores: Performance 98, Accessibility 94, Best Practices 100, SEO 92.
-- The latest deployed commit `bac9603` passed GitHub Actions.
-- Last recorded automated baseline: 12 unit tests, 26 Chromium/WebKit browser tests, typecheck, and production build passed; runtime dependency audit found zero vulnerabilities.
+- The latest deployed commit `d1bdd63` passed GitHub Actions.
+- Latest automated checks: 12 unit tests passed; 26 Chromium/WebKit browser tests passed and 2 auth UI cases were skipped because test Supabase credentials are not configured. Typecheck and production build passed; runtime dependency audit found zero vulnerabilities.
 
 ## Limitations
 - Public facility names and data may be incomplete or outdated. Facility availability, shelter status, and route safety are not validated.

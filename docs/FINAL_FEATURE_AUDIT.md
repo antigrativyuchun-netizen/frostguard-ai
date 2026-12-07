@@ -3,14 +3,14 @@
 ## Release status
 - Production: https://frostguard-ai.vercel.app
 - Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Last previously deployed commit: `bac960306197d24a1d3e0ce260c8f838620b9f22`
-- GitHub Actions for that commit: passed (run `47857161250`).
-- The current authentication UI changes are local and have not yet been pushed or deployed.
+- Latest pushed/deployed commit: `d1bdd63b2bdea925c08f02739160845f4f45935b`
+- GitHub Actions for that commit: passed (run `47861747470`).
+- Production Settings now visibly shows email-link sign-in, password sign-in, sign-up, password recovery, and a separate optional Cloud Sync consent control.
 
 ## Verified in this pass
 - Production Safety Map: a real search rendered 100 facility cards and map markers for Tashkent. Selecting a result showed a facility detail and external directions. The endpoint caps responses at 100; this is not the total number of facilities.
 - Production weather: the dashboard rendered current Tashkent weather. No physical-device GPS test was performed.
-- Current production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92; FCP 1.8 s, LCP 1.8 s, TBT 0 ms, CLS 0. This measures the deployed `bac9603` release.
+- Current production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92; FCP 1.9 s, LCP 1.9 s, TBT 0 ms, CLS 0. This measures the deployed `d1bdd63` release.
 - Automated checks after the UI test addition: 12 unit tests passed; 26 Chromium/WebKit browser tests passed and 2 auth UI cases were skipped because Supabase is not configured in the test environment. Typecheck/build passed; `npm audit --omit=dev` reported zero vulnerabilities.
 - Lint completes with existing React effect and dependency warnings.
 
