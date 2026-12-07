@@ -1,23 +1,23 @@
 1
 00:00:00,000 --> 00:00:08,000
-FrostGuard AI is a winter preparedness app for live weather context, practical planning, public facility discovery, and clearly labeled safety simulations.
+FrostGuard AI helps people prepare for winter with weather context, practical actions, and clear safety limits.
 
 2
 00:00:08,000 --> 00:00:17,000
-The dashboard shows current weather from Open-Meteo for the selected city. Location permissions are optional; this view is city-based, not a physical GPS test.
+The dashboard shows Open-Meteo conditions for a selected city. This is city-based weather, not proof of device GPS.
 
 3
 00:00:17,000 --> 00:00:30,000
-A production search displays public OpenStreetMap facility results as cards and map markers. Selecting a result opens its details and external directions. Listings may be incomplete or outdated; availability and route safety are not verified.
+The Safety Map can display public OpenStreetMap facility results as cards and markers. Listings and directions are not guaranteed.
 
 4
 00:00:30,000 --> 00:00:39,000
-The app includes a practical winter preparedness plan and checklist.
+A winter checklist, printable preparation plan, and predefined offline guide support practical preparation.
 
 5
-00:00:39,000 --> 00:00:48,000
-The offline Safety Guide provides predefined educational content, not live AI.
+00:00:39,000 --> 00:00:50,000
+SOS and Community are simulations only; they never contact emergency services. Cloud sync still awaits live two-account testing.
 
 6
-00:00:48,000 --> 00:00:55,000
-SOS and Community are simulations only. Supabase authenticated sync and Realtime still need two authorized accounts for final live verification. Always follow official local guidance.
+00:00:50,000 --> 00:00:55,000
+Always follow official local weather alerts and emergency instructions.

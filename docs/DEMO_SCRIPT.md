@@ -1,24 +1,27 @@
 # FrostGuard AI Demo Script
 
-Target recording length: 45–55 seconds. Use production only and show verified behavior. Do not claim physical GPS, authenticated cloud sync, RLS, or two-browser Realtime until those are verified.
+Target recording length: approximately 55 seconds. Record the production site and show only features that load successfully. Do not claim physical GPS, authenticated cloud sync, RLS, or two-browser Realtime until verified.
 
 ## 0:00–0:08 — Introduction
-"FrostGuard AI is a winter preparedness app for live weather context, practical planning, public facility discovery, and clearly labeled safety simulations."
+"FrostGuard AI helps people prepare for winter with weather context, practical actions, and clear safety limits."
 
 ## 0:08–0:17 — Weather
-"The dashboard shows current weather from Open-Meteo for the selected city. Location permissions are optional; this view is city-based, not a physical GPS test."
+"The dashboard shows Open-Meteo conditions for a selected city. This is city-based weather, not proof of device GPS."
 
 ## 0:17–0:30 — Safety Map
-"Here, a production search displays public OpenStreetMap facility results as cards and map markers. Selecting a result opens its details and external directions. Listings may be incomplete or outdated; availability and route safety are not verified."
+"The Safety Map can display public OpenStreetMap facility results as cards and markers. Selecting a result shows details and directions. Listings and routes are not guaranteed."
 
 ## 0:30–0:39 — Preparedness and guide
-"The app includes a practical winter checklist and predefined offline educational guidance."
+"A winter checklist, printable preparation plan, and predefined offline guide support practical preparation."
 
-## 0:39–0:48 — Transparency
-"SOS and Community are simulations only. Supabase authenticated sync and Realtime still need two authorized accounts for final live verification. Always follow official local guidance."
+## 0:39–0:50 — Transparency
+"SOS and Community are simulations only; they never contact emergency services. Cloud sync still awaits live two-account testing."
+
+## 0:50–0:55 — Closing
+"Always follow official local weather alerts and emergency instructions."
 
 ## Recording notes
-- Only include screens that load successfully during the recording.
+- Follow [the recording guide](./DEMO_RECORDING_GUIDE.md) and use [the matching subtitles](./DEMO_SUBTITLES.srt).
 - Do not sign in, expose private data, or trigger real-world services.
 - Do not describe city selection as physical GPS.
-- Supabase status, account data, and Realtime are not part of the demo until live tests pass.
+- Do not show cloud status, Realtime, RLS, or optional 3D mapping as verified until tested.

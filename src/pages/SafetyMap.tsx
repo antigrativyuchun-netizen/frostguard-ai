@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import { AlertCircle, LocateFixed, MapPin, Navigation, Search, Share2, X } from 'lucide-react'
-import type { City } from '../types'
-import { searchCities } from '../services/weather.service'
+import type { City, WeatherData } from '../types'
+import { fetchWeather, searchCities } from '../services/weather.service'
 import { useLocationContext } from '../hooks/useLocation'
 
 export type FacilityCategory = 'hospital' | 'clinic' | 'pharmacy' | 'fire_station' | 'police'
@@ -16,6 +16,8 @@ export type Facility = {
   distanceKm: number
   tags: Record<string, string>
 }
+
+const SafetyMap3D = lazy(() => import('./SafetyMap3D'))
 
 const categoryLabels: Record<FacilityCategory, string> = {
   hospital: 'Hospitals',
@@ -93,9 +95,16 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null)
   const [facilityLoading, setFacilityLoading] = useState(false)
   const [facilityError, setFacilityError] = useState('')
+  const [mapMode, setMapMode] = useState<'2d' | '3d'>('2d')
+  const [recenterKey, setRecenterKey] = useState(0)
   const [pendingPosition, setPendingPosition] = useState<{ latitude: number; longitude: number } | null>(null)
+  const [previewWeather, setPreviewWeather] = useState<WeatherData | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState('')
   const mapRef = useRef<L.Map | null>(null)
   const facilityController = useRef<AbortController | null>(null)
+  const searchFacilitiesRef = useRef<() => Promise<void>>(async () => {})
+  const automaticSearchKey = useRef('')
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -140,10 +149,6 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
       setFacilityError('Select at least one facility category.')
       return
     }
-    facilityController.current?.abort()
-    const controller = new AbortController()
-    facilityController.current = controller
-    const timeout = window.setTimeout(() => controller.abort(), 20_000)
     const meterRadius = Math.min(50000, radiusKm * 1000)
     const cacheKey = `${referencePoint[0].toFixed(3)}:${referencePoint[1].toFixed(3)}:${meterRadius}:${categories.join(',')}`
     if (facilityCache.has(cacheKey)) {
@@ -152,6 +157,10 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
       setFacilityLoading(false)
       return
     }
+    facilityController.current?.abort()
+    const controller = new AbortController()
+    facilityController.current = controller
+    const timeout = window.setTimeout(() => controller.abort(), 20_000)
     setFacilityLoading(true)
     setFacilityError('')
     setSelectedFacility(null)
@@ -219,7 +228,43 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
     }
   }
 
+  searchFacilitiesRef.current = searchFacilities
+
+  useEffect(() => {
+    if (!categories.length) return
+    const key = `${city.latitude.toFixed(4)}:${city.longitude.toFixed(4)}`
+    if (automaticSearchKey.current === key) return
+    automaticSearchKey.current = key
+    void searchFacilitiesRef.current()
+  }, [city.latitude, city.longitude, categories.length])
+
   useEffect(() => () => facilityController.current?.abort(), [])
+
+  useEffect(() => {
+    if (!pendingPosition) {
+      setPreviewWeather(null)
+      setPreviewError('')
+      setPreviewLoading(false)
+      return
+    }
+    const controller = new AbortController()
+    setPreviewWeather(null)
+    setPreviewError('')
+    setPreviewLoading(true)
+    fetchWeather({
+      name: 'Selected map location',
+      latitude: pendingPosition.latitude,
+      longitude: pendingPosition.longitude,
+    }, controller.signal)
+      .then(result => setPreviewWeather(result))
+      .catch(error => {
+        if (!controller.signal.aborted) setPreviewError(error instanceof Error ? error.message : 'Weather preview is unavailable.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPreviewLoading(false)
+      })
+    return () => controller.abort()
+  }, [pendingPosition])
 
   const grantLocation = () => {
     setMessage('Requesting location…')
@@ -317,44 +362,57 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
       </div>
       <div className="map-layout real-map-layout">
         <div className={`map-card ${fullscreen ? 'fullscreen' : ''}`}>
-          {mapLoading && <div className="map-loading">Loading map tiles…</div>}
-          {tileError && <div className="map-tile-error"><AlertCircle /> Map tiles could not be loaded. Check your connection.</div>}
+          {mapLoading && mapMode === '2d' && <div className="map-loading">Loading map tiles…</div>}
+          {tileError && mapMode === '2d' && <div className="map-tile-error"><AlertCircle /> Map tiles could not be loaded. Check your connection.</div>}
           <div className="map-toolbar">
-            <button className="icon-btn" onClick={() => mapRef.current?.setView(referencePoint, 11)} aria-label="Recenter map"><LocateFixed /></button>
+            <button className={`secondary-btn map-mode-toggle ${mapMode === '3d' ? 'active' : ''}`} onClick={() => { setMessage(''); setMapMode(mode => mode === '2d' ? '3d' : '2d') }} aria-label={mapMode === '2d' ? 'Enable 3D terrain map' : 'Return to 2D safety map'}>{mapMode === '2d' ? '3D terrain' : '2D map'}</button>
+            <button className="icon-btn" onClick={() => mapMode === '2d' ? mapRef.current?.setView(referencePoint, 11) : setRecenterKey(key => key + 1)} aria-label="Recenter map"><LocateFixed /></button>
             <button className="icon-btn" onClick={() => setFullscreen(value => !value)} aria-label={fullscreen ? 'Exit full screen' : 'Enter full screen'}>{fullscreen ? <X /> : <MapPin />}</button>
           </div>
-          <MapContainer
-            ref={mapRef}
-            center={[city.latitude, city.longitude]}
-            zoom={11}
-            scrollWheelZoom
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              eventHandlers={{
-                loading: () => setMapLoading(true),
-                load: () => { setMapLoading(false); setTileError(false) },
-                tileerror: () => setTileError(true),
-              }}
-            />
-            <Recenter city={city} />
-            <MapClick onSelect={(latitude, longitude) => setPendingPosition({ latitude, longitude })} />
-            <MapResize fullscreen={fullscreen} />
-            <Marker position={[city.latitude, city.longitude]} icon={L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28, 28] })}>
-              <Popup><strong>{city.name}</strong><br />Selected location{locationContext.weather ? <><br />Weather: {locationContext.weather.temperature ?? '--'}°C · code {locationContext.weather.code}</> : null}</Popup>
-            </Marker>
-            {userLocation && <>
-              <Circle center={[userLocation.latitude, userLocation.longitude]} radius={Math.max(userLocation.accuracy, 20)} pathOptions={{ color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.12 }} />
-              <Marker position={[userLocation.latitude, userLocation.longitude]} icon={L.divIcon({ className: 'user-marker', html: '', iconSize: [18, 18] })}><Popup>Your GPS location · accuracy {Math.round(userLocation.accuracy)} m</Popup></Marker>
-            </>}
-            {pendingPosition && <Marker position={[pendingPosition.latitude, pendingPosition.longitude]} icon={L.divIcon({ className: 'custom-marker pending-marker', html: '<div></div>', iconSize: [28, 28] })}><Popup>Map position pending application</Popup></Marker>}
-            {facilities.map(facility => (
-              <Marker key={facility.id} position={[facility.latitude, facility.longitude]} icon={facilityIcon(facility)} eventHandlers={{ click: () => setSelectedFacility(facility) }}>
-                <Popup><strong>{facility.name}</strong><br />{categoryLabels[facility.category]}</Popup>
+          {mapMode === '2d' ? <MapContainer
+              ref={mapRef}
+              center={[city.latitude, city.longitude]}
+              zoom={11}
+              scrollWheelZoom
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                eventHandlers={{
+                  loading: () => setMapLoading(true),
+                  load: () => { setMapLoading(false); setTileError(false) },
+                  tileerror: () => setTileError(true),
+                }}
+              />
+              <Recenter city={city} />
+              <MapClick onSelect={(latitude, longitude) => setPendingPosition({ latitude, longitude })} />
+              <MapResize fullscreen={fullscreen} />
+              <Marker position={[city.latitude, city.longitude]} icon={L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28, 28] })}>
+                <Popup><strong>{city.name}</strong><br />Selected location{locationContext.weather ? <><br />Weather: {locationContext.weather.temperature ?? '--'}°C · code {locationContext.weather.code}</> : null}</Popup>
               </Marker>
-            ))}
-          </MapContainer>
+              {userLocation && <>
+                <Circle center={[userLocation.latitude, userLocation.longitude]} radius={Math.max(userLocation.accuracy, 20)} pathOptions={{ color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.12 }} />
+                <Marker position={[userLocation.latitude, userLocation.longitude]} icon={L.divIcon({ className: 'user-marker', html: '', iconSize: [18, 18] })}><Popup>Your GPS location · accuracy {Math.round(userLocation.accuracy)} m</Popup></Marker>
+              </>}
+              {pendingPosition && <Marker position={[pendingPosition.latitude, pendingPosition.longitude]} icon={L.divIcon({ className: 'custom-marker pending-marker', html: '<div></div>', iconSize: [28, 28] })}><Popup>Map position pending application</Popup></Marker>}
+              {facilities.map(facility => (
+                <Marker key={facility.id} position={[facility.latitude, facility.longitude]} icon={facilityIcon(facility)} eventHandlers={{ click: () => setSelectedFacility(facility) }}>
+                  <Popup><strong>{facility.name}</strong><br />{categoryLabels[facility.category]}</Popup>
+                </Marker>
+              ))}
+            </MapContainer> : <Suspense fallback={<div className="map-loading">Loading 3D map…</div>}><SafetyMap3D
+              city={city}
+              facilities={facilities}
+              selectedFacility={selectedFacility}
+              userLocation={userLocation}
+              pendingPosition={pendingPosition}
+              fullscreen={fullscreen}
+              recenterKey={recenterKey}
+              onFacilitySelect={setSelectedFacility}
+              onMapSelect={(latitude, longitude) => setPendingPosition({ latitude, longitude })}
+              onUnavailable={message => { setMessage(message); setMapMode('2d') }}
+            /></Suspense>}
+          {mapMode === '3d' && <span className="map-3d-credit">Real building geometry and elevation terrain; coverage varies. OpenFreeMap/OpenMapTiles, OpenStreetMap, and Mapterhorn.</span>}
         </div>
         <aside className="card facility-sidebar">
           {selectedFacility ? (
@@ -393,6 +451,12 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
         <button className="secondary-btn" onClick={shareLocation}><Share2 /> Share location</button>
         {(pendingPosition || userLocation) && <button className="danger-outline" onClick={clearLocation}>Clear location</button>}
       </div>
+      {pendingPosition && <article className="card map-weather-preview" aria-live="polite">
+        <div className="card-head"><div><span>OPEN-METEO PREVIEW</span><h3>Selected map coordinates</h3></div></div>
+        {previewLoading ? <p>Loading forecast for {pendingPosition.latitude.toFixed(3)}, {pendingPosition.longitude.toFixed(3)}…</p>
+          : previewWeather ? <p>{previewWeather.city.name}: {previewWeather.temperature ?? '--'}°C · {previewWeather.city.timezone ?? 'local time'} · data time {previewWeather.dataTimestamp ?? 'unavailable'}</p>
+            : <p>{previewError || 'Weather preview is unavailable.'}</p>}
+      </article>}
       {message && <p className="map-message" role="status">{message}</p>}
       {consentOpen && <div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><h2>Use my location?</h2><p>Browser geolocation will obtain your coordinates to center the map and optionally search nearby facilities. It is used only after this consent and is not permanently stored or sent to Gemini.</p><p className="small-note">OpenStreetMap and Overpass receive the selected reference point only when you run a facility search.</p><div className="modal-actions"><button className="secondary-btn" onClick={() => setConsentOpen(false)}>Cancel</button><button className="primary-btn" onClick={grantLocation}>Allow location</button></div></div></div>}
     </div>

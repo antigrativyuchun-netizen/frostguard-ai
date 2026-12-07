@@ -1,40 +1,49 @@
 # FrostGuard AI Final Feature Audit
 
 ## Release status
-- Production: https://frostguard-ai.vercel.app
+- Production URL: https://frostguard-ai.vercel.app (HTTP 200 in this pass).
 - Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Latest pushed/deployed commit: `d1bdd63b2bdea925c08f02739160845f4f45935b`
-- GitHub Actions for that commit: passed (run `47861747470`).
-- Production Settings now visibly shows email-link sign-in, password sign-in, sign-up, password recovery, and a separate optional Cloud Sync consent control.
+- Latest pushed `main` commit before this release: `0b79a1c993329adfa110baf0f0ac7f3e870e7654`.
+- GitHub Actions for that commit passed (run `47863024508`).
+- This local release candidate has not yet been pushed or deployed; the old production release remains the only production evidence.
 
-## Verified in this pass
-- Production Safety Map: a real search rendered 100 facility cards and map markers for Tashkent. Selecting a result showed a facility detail and external directions. The endpoint caps responses at 100; this is not the total number of facilities.
-- Production weather: the dashboard rendered current Tashkent weather. No physical-device GPS test was performed.
-- Current production Lighthouse: Performance 98, Accessibility 94, Best Practices 100, SEO 92; FCP 1.9 s, LCP 1.9 s, TBT 0 ms, CLS 0. This measures the deployed `d1bdd63` release.
-- Automated checks after the UI test addition: 12 unit tests passed; 26 Chromium/WebKit browser tests passed and 2 auth UI cases were skipped because Supabase is not configured in the test environment. Typecheck/build passed; `npm audit --omit=dev` reported zero vulnerabilities.
-- Lint completes with existing React effect and dependency warnings.
+## Local verification in this pass
+- Standalone runtime validation: 7/7 assertions passed, including lint, typecheck, unit tests, Chromium/WebKit E2E, production build, production dependency audit, and a local HTTP 200 probe. Result: `.tsupgrader/runtime-validation/standalone-result.json`.
+- Unit tests: 23 passed.
+- Chromium/WebKit E2E: 32 passed; 2 Supabase-auth cases skipped because Supabase is not configured in the local test environment. Weather, geocoding, and facility results are mocked in this suite.
+- `npm run lint`, `npm run typecheck`, `npm run build`, and `npm audit --omit=dev` passed; the dependency audit reported zero production vulnerabilities. Lint still reports React warnings.
+- The production build reports intentionally deferred heavy integrations: MapLibre 3D (1,097.73 KB), WebLLM library (5,908.40 KB) and worker (6,124.85 KB). The app shell is 520.10 KB, WeatherCharts 432.83 KB, and the 2D Safety Map 170.22 KB. The 3D map and charts are lazy loaded; WebLLM is not loaded until the user consents and starts local generation. These warnings have not been hidden by increasing the warning limit.
+- The overview forecast’s duplicate degree symbol was corrected and has a browser regression assertion.
+- The screenshots under `docs/screenshots/` are local Playwright captures with mocked services. They are not production evidence.
 
 ## Supabase and authentication
-- Existing remote migration `20261207180000_frostguard_core.sql` and public-key connectivity were verified earlier; unauthenticated private-table REST reads returned empty results.
-- Settings now offers email-link sign-in, password sign-in, sign-up, password recovery, password update, sign-out, and guest mode. Email verification behavior remains controlled by Supabase project settings.
-- The authentication UI changes have not been tested with a real account or deployed yet.
-- Authenticated CRUD/persistence, account switching with two accounts, Realtime delivery in two browsers, and RLS isolation remain **unverified** because authorized test accounts were not available.
-- The database schema has private notification, SOS simulation, and community simulation tables. Current notifications are in-memory UI state, and several cloud history paths only upload local snapshots; full read/update/delete round trips across all listed entities are not implemented or verified.
-- `supabase/tests/rls_isolation.sql` contains eight transaction-scoped assertions and rolls back its test data. It has not been run; use a dedicated test database, not production.
-- The app uses Supabase Postgres Changes channels for checklist, plans, plan items, and notifications. Background refresh is also used; polling is not evidence that a Realtime event arrived. Two-browser behavior remains unverified.
-- No service-role key or database password is intended for the browser bundle.
+- The existing migration and public-key connectivity were verified in an earlier pass. No schema or RLS policy was weakened in this change set.
+- The local implementation scopes app storage by signed-in user, copies supported guest data only after explicit consent, hydrates the account snapshot before syncing, preserves remote records while merging new local-only records, and subscribes to PostgreSQL Changes for checklist, preferences, plans/items, notifications, and private simulation records.
+- Profile display name and selected-city preferences are included in cloud CRUD/hydration; preference coordinates are preserved. Repeated sync requests are coalesced to reduce duplicate plan creation.
+- Real sign-up/email verification, password or link sign-in, recovery, sign-out/account switching, authenticated CRUD, persistence across restart, two-account RLS isolation, and two-browser Realtime remain unverified. No test accounts were created and no credentials were used.
+- Concurrent-edit conflict resolution and offline/reconnect behavior have not been validated against Supabase; do not claim those guarantees.
+- `supabase/tests/rls_isolation.sql` contains eight transaction-scoped assertions and rolls back its fixture data. It has not been run against an isolated test database. Do not run it against production.
+- Do not include service-role keys, database passwords, or test credentials in browser code or chat.
 
-## Location, facilities, and safety
-- Automated browser coverage verifies geolocation denial handling. Physical GPS coordinates, accuracy, permission grant/denial on a real device, clipboard, and location sharing have not been physically verified.
-- The production Safety Map uses OpenStreetMap/Overpass results. Names, completeness, availability, shelter status, and routes are not independently validated.
-- SOS and Community are simulations only; the app does not contact emergency services.
-- Gemini is optional. The offline guide is predefined educational content, not live AI.
+## Location, weather, facilities, and safety
+- The automatic GPS flow and real physical coordinates have not been tested on a device in this pass. Browser tests cover mocked permission denial only.
+- A direct live Open-Meteo request for London returned 8.5°C, 168 hourly rows, and seven daily rows. The local browser page used cached Tashkent data after its live request was aborted; this does not prove browser-rendered live weather for this release.
+- An earlier production verification reported current Tashkent weather and actual facility cards/markers, selection, and directions. These were not visually re-verified against production in this pass; API success alone does not establish that production markers render.
+- Weather is supplied by Open-Meteo. Facility listings use public OpenStreetMap/Overpass data and may be incomplete or outdated. Availability and route safety are not independently validated.
+- The optional MapLibre 3D mode is implemented and lazy loaded locally but has not been browser-verified.
+- The optional WebLLM Qwen2.5 0.5B mode is consent-gated and lazy loaded. The model was not downloaded or run; availability and generation remain unverified on a supported WebGPU device.
+- SOS and Community are explicitly simulations; no emergency service is contacted. The offline Safety Guide is predefined content, not live AI.
 
-## Remaining manual verification
-1. Create two dedicated accounts in the official Supabase Dashboard without sharing passwords in chat.
-2. Verify sign-up/email verification, password and link sign-in, reset/recovery, sign-out/account switch, and consented cloud CRUD.
-3. Use two browser profiles to verify actual checklist/plan Realtime inserts, updates, deletes, reconnects, and offline behavior.
-4. Run the RLS SQL file against a dedicated test database and verify both directions of isolation.
-5. Test GPS grant and denial on a physical MacBook/phone; keep precise coordinates private.
-6. Re-run the full checks after the current local changes are committed and deployed.
-7. Record the reviewed production demo and then attach its URL to the Devpost draft.
+## Performance and demo
+- The latest previously reported Lighthouse Performance score is 92; it was not re-measured for the current release candidate. Current local changes have not been deployed.
+- No demonstration video was captured. The English script, matching SRT subtitles, and manual recording guide are in `docs/`. Do not present mocked screenshots as production footage.
+- The Devpost material is a draft and has not been submitted.
+
+## Remaining manual actions
+1. In Supabase Dashboard → Authentication → Users, create two dedicated test users and complete email verification; do not share passwords or tokens in chat. No account is created until separately authorized.
+2. With those accounts, verify Auth, consented CRUD, refresh/sign-out persistence, two-browser Realtime, and cross-user RLS in an isolated test environment.
+3. Use a physical MacBook or phone to test GPS permission grant/denial, location label, weather, map synchronization, accuracy, sharing, and clipboard behavior. Keep precise coordinates private.
+4. Visually confirm current production map markers and facility interactions; separately test the local optional 3D mode.
+5. Re-measure Lighthouse on the exact deployed revision and decide whether the large lazy chunks materially affect the experience.
+6. After release, verify the exact deployed commit, Vercel deployment, production UI, and current Lighthouse scores.
+7. Record the reviewed demo video and add its URL to the Devpost draft.

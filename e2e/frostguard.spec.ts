@@ -42,12 +42,13 @@ test('landing launches and navigation works', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Winter is unpredictable/i })).toBeVisible()
   await page.getByRole('button', { name: 'Get Started' }).click()
   await expect(page).toHaveURL(/\/app/)
-  await expect(page.getByRole('heading', { name: /Good morning/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening), stay prepared\./i })).toBeVisible()
 })
 
 test('dashboard, refresh, and unit switching', async ({ page }) => {
   await page.goto('/app')
-  await expect(page.getByText(/Snow showers|Cold conditions/)).toBeVisible()
+  await expect(page.getByText('Snow', { exact: true })).toBeVisible()
+  await expect(page.locator('.forecast-card p')).toHaveText(/-8°C to -2°C/)
   await page.getByRole('button', { name: 'Refresh weather' }).click()
   await page.getByRole('button', { name: 'Settings' }).first().click()
   await page.getByRole('button', { name: 'Fahrenheit' }).click()
@@ -71,6 +72,36 @@ test('checklist add, complete, filter, persist', async ({ page }) => {
   await expect(page.getByText('Test emergency radio')).toBeVisible()
 })
 
+test('new checklist has one default task and supports edit, completion, and deletion', async ({ page }) => {
+  await page.goto('/app/checklist')
+  const row = page.locator('.check-row')
+  await expect(row.locator('b')).toHaveText('Prepare warm clothing')
+  await expect(row).toHaveCount(1)
+  await page.getByRole('button', { name: 'Complete Prepare warm clothing' }).click()
+  await expect(page.getByRole('button', { name: 'Uncomplete Prepare warm clothing' })).toBeVisible()
+  page.once('dialog', dialog => dialog.accept('Pack warm layers'))
+  await page.getByRole('button', { name: 'Edit Prepare warm clothing' }).click()
+  await expect(row.locator('b')).toHaveText('Pack warm layers')
+  await page.getByRole('button', { name: 'Delete Pack warm layers' }).click()
+  await expect(row).toHaveCount(0)
+})
+
+test('weather page shows its live refresh countdown', async ({ page }) => {
+  await page.goto('/app/weather')
+  await expect(page.getByText(/Next check in \d+:\d{2}/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Refresh weather' })).toBeVisible()
+})
+
+test('local generative model is not downloaded before explicit consent', async ({ page }) => {
+  let modelRequests = 0
+  page.on('request', request => {
+    if (request.url().includes('mlc-ai/Qwen2.5-0.5B-Instruct')) modelRequests += 1
+  })
+  await page.goto('/app/assistant')
+  await expect(page.getByText(/Qwen2\.5-0\.5B-Instruct-q4f16_1-MLC/)).toBeVisible()
+  expect(modelRequests).toBe(0)
+})
+
 test('theme and SOS simulation', async ({ page }) => {
   await page.goto('/app')
   await page.getByRole('button', { name: 'Theme' }).click()
@@ -86,7 +117,8 @@ test('theme and SOS simulation', async ({ page }) => {
 
 test('assistant shows predefined offline guidance', async ({ page }) => {
   await page.goto('/app/assistant')
-  await page.getByRole('button', { name: /winter emergency kit/i }).click()
+  await page.getByRole('textbox', { name: 'Safety question' }).fill('What should I include in a winter emergency kit?')
+  await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText(/emergency kit/i).last()).toBeVisible()
   await expect(page.getByText(/predefined guidance|service unavailable/i)).toBeVisible()
 })
@@ -111,8 +143,7 @@ test('settings expose secure Supabase authentication options when configured', a
     'Forgot password',
   ])
   await authentication.selectOption('signup')
-  const cloudConsent = page.getByLabel(/Enable Cloud Sync and upload my existing guest data/)
-  await expect(cloudConsent).not.toBeChecked()
+  await expect(page.getByLabel(/Enable Cloud Sync/)).toHaveCount(0)
   await page.getByLabel('Email address').fill('preview@example.test')
   await expect(page.getByLabel('Password')).toBeVisible()
   await page.getByLabel('Password').fill('not-a-real-password')

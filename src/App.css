@@ -758,6 +758,35 @@ button {
     padding: 10px
 }
 
+.forecast-row>.forecast-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--text);
+    border: 1px solid transparent;
+    border-right: 1px solid var(--border);
+    padding: 10px;
+    background: transparent;
+    min-width: 0
+}
+
+.forecast-day.active {
+    border-color: var(--primary);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--primary) 8%, transparent)
+}
+
+.forecast-day:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px
+}
+
+.forecast-day small {
+    color: var(--muted);
+    font-size: 10px;
+    white-space: nowrap
+}
+
 .forecast-row svg {
     color: var(--primary);
     margin: 12px
@@ -938,6 +967,79 @@ button {
     border: 1px solid var(--border);
     border-radius: 20px;
     overflow: hidden
+}
+
+.maplibre-map {
+    width: 100%;
+    height: 100%;
+    min-height: inherit;
+    background: var(--sidebar)
+}
+
+.maplibre-city-marker,
+.maplibre-user-marker,
+.maplibre-pending-marker {
+    width: 22px;
+    height: 22px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, .35)
+}
+
+.maplibre-city-marker {
+    background: var(--primary)
+}
+
+.maplibre-user-marker {
+    background: var(--purple)
+}
+
+.maplibre-pending-marker {
+    background: #f59e0b
+}
+
+.maplibre-facility-marker {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    place-items: center;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 3px 14px rgba(0, 0, 0, .35)
+}
+
+.maplibre-facility-marker.selected {
+    outline: 3px solid var(--text);
+    outline-offset: 2px
+}
+
+.map-3d-credit {
+    position: absolute;
+    z-index: 450;
+    left: 12px;
+    top: 12px;
+    max-width: min(440px, calc(100% - 190px));
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--muted);
+    font-size: 10px
+}
+
+.map-3d-unavailable {
+    display: grid;
+    height: 100%;
+    min-height: 420px;
+    padding: 20px;
+    place-items: center;
+    background: var(--bg);
+    color: var(--muted);
+    text-align: center
 }
 
 .leaflet-container {
@@ -1937,6 +2039,59 @@ button {
     }
 }
 
+.weather-next-refresh {
+    color: var(--primary);
+    font-weight: 700
+}
+
+.local-ai-panel {
+    margin-top: 20px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--primary) 5%, var(--card))
+}
+
+.local-ai-panel h3 {
+    margin: 0 0 8px !important
+}
+
+.local-ai-panel>p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.55
+}
+
+.local-ai-panel>.secondary-btn {
+    width: 100%;
+    margin: 6px 0
+}
+
+.local-model-progress {
+    display: grid;
+    gap: 7px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 11px
+}
+
+.local-model-progress progress {
+    width: 100%;
+    accent-color: var(--primary)
+}
+
+.local-model-error {
+    color: var(--danger) !important
+}
+
+.map-weather-preview {
+    margin-top: 14px
+}
+
+.map-weather-preview p {
+    margin-bottom: 0
+}
+
 .cloud-settings dl {
     margin: 12px 0
 }
@@ -2325,6 +2480,19 @@ button {
     background: var(--card)
 }
 
+.map-mode-toggle {
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    white-space: nowrap
+}
+
+.map-mode-toggle.active {
+    border-color: var(--primary);
+    color: var(--primary)
+}
+
 .map-actions {
     display: grid;
     gap: 8px
@@ -2335,7 +2503,97 @@ button {
 }
 
 .weather-status {
-    white-space: nowrap
+    white-space: nowrap;
+    flex-wrap: wrap
+}
+
+.weather-metrics {
+    gap: 14px 10px
+}
+
+.weather-scene {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: var(--card);
+    background-image: linear-gradient(120deg, color-mix(in srgb, var(--primary) 12%, var(--card)), var(--card) 72%)
+}
+
+.weather-scene>* {
+    position: relative;
+    z-index: 1
+}
+
+.weather-clear {
+    background-image: linear-gradient(120deg, #dbeafe, #ffffff 76%)
+}
+
+.weather-night {
+    background-image: linear-gradient(120deg, #172554, #1e293b 76%);
+    color: #f8fafc
+}
+
+.weather-cloudy {
+    background-image: linear-gradient(120deg, #cbd5e1, var(--card) 78%)
+}
+
+.weather-fog {
+    background-image: linear-gradient(120deg, #d1d5db, #f8fafc 80%)
+}
+
+.weather-rain {
+    background-image: linear-gradient(120deg, #bfdbfe, #eff6ff 80%)
+}
+
+.weather-storm {
+    background-image: linear-gradient(120deg, #c4b5fd, #dbeafe 80%)
+}
+
+.weather-snow {
+    background-image: linear-gradient(120deg, #e0f2fe, #f8fafc 80%)
+}
+
+.weather-snow::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, rgba(255,255,255,.9) 1px, transparent 2px), radial-gradient(circle, rgba(148,163,184,.35) 1px, transparent 2px);
+    background-size: 38px 38px, 61px 61px;
+    animation: weather-snowfall 12s linear infinite
+}
+
+@keyframes weather-snowfall {
+    to { background-position: 0 120px, 0 180px }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .weather-snow::after { animation: none }
+}
+
+:root[data-theme=dark] .weather-clear {
+    background-image: linear-gradient(120deg, #0c4a6e, #0f172a 80%)
+}
+
+:root[data-theme=dark] .weather-cloudy {
+    background-image: linear-gradient(120deg, #334155, #101f35 80%)
+}
+
+:root[data-theme=dark] .weather-fog {
+    background-image: linear-gradient(120deg, #475569, #101f35 80%)
+}
+
+:root[data-theme=dark] .weather-rain {
+    background-image: linear-gradient(120deg, #1e3a8a, #101f35 80%)
+}
+
+:root[data-theme=dark] .weather-storm {
+    background-image: linear-gradient(120deg, #4c1d95, #101f35 80%)
+}
+
+:root[data-theme=dark] .weather-snow {
+    background-image: linear-gradient(120deg, #164e63, #101f35 80%)
 }
 
 .compact-chart {

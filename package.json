@@ -15,10 +15,12 @@
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
+    "@mlc-ai/web-llm": "^0.2.89",
     "@supabase/supabase-js": "^2.120.0",
     "framer-motion": "^15.0.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.88.0",
+    "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-leaflet": "^5.0.0",

@@ -1,16 +1,16 @@
-import { lazy, Suspense, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  AlertTriangle, Bell, BookOpen, Check, ChevronRight, CloudSnow, CloudRain, CloudSun, Compass,
+  AlertTriangle, Bell, BookOpen, Check, ChevronRight, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudSnow, CloudRain, CloudSun, Compass,
   HeartPulse, Home, Info, LocateFixed, Map, Menu, MessageCircle, Moon, Settings, Shield,
   Sun, ThermometerSnowflake, X, ClipboardList, RefreshCw,
 } from 'lucide-react'
 import type { City, Theme, Unit, WeatherData } from './types'
-import { DEFAULT_CITY, searchCities } from './services/weather.service'
+import { DEFAULT_CITY, searchCities, weatherCodeDescription } from './services/weather.service'
 import { assessWinterRisk } from './utils/risk-engine'
-import { KEYS, loadJson, saveJson } from './utils/storage'
-import { askAssistant, getAssistantStatus, type ChatMessage } from './services/assistant.service'
+import { clearCurrentStorageScope, KEYS, loadJson, saveJson } from './utils/storage'
+import { answerWeatherQuestion, askAssistant, askLocalAssistant, getAssistantStatus, initializeLocalAssistant, isLocalAssistantReady, LOCAL_MODEL_ID, offlineAnswer, type ChatMessage } from './services/assistant.service'
 import { useSupabaseSync } from './hooks/useSupabaseSync'
 import { useLocationContext } from './hooks/useLocation'
 import './App.css'
@@ -19,7 +19,8 @@ const SafetyMap = lazy(() => import('./pages/SafetyMap'))
 const WeatherCharts = lazy(() => import('./components/charts/WeatherCharts'))
 
 type Prefs = { theme: Theme; unit: Unit; reduced: boolean; city: City }
-const defaultPrefs: Prefs = { theme: 'dark', unit: 'celsius', reduced: false, city: DEFAULT_CITY }
+type AppNotification = { id: string; title: string; message: string; category: string; isRead: boolean; createdAt: string }
+const defaultPrefs: Prefs = { theme: 'light', unit: 'celsius', reduced: false, city: DEFAULT_CITY }
 
 
 function usePrefs() {
@@ -30,6 +31,13 @@ function usePrefs() {
     const theme = prefs.theme === 'system' ? (systemDark ? 'dark' : 'light') : prefs.theme
     document.documentElement.dataset.theme = theme
   }, [prefs.theme])
+  useEffect(() => {
+    if (prefs.theme !== 'system') return
+    const preference = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => { document.documentElement.dataset.theme = preference.matches ? 'dark' : 'light' }
+    preference.addEventListener('change', update)
+    return () => preference.removeEventListener('change', update)
+  }, [prefs.theme])
   return [prefs, setPrefs] as const
 }
 
@@ -39,8 +47,9 @@ function Logo({ compact = false }: { compact?: boolean }) {
 
 function AppShell() {
   const [prefs, setPrefs] = usePrefs()
+  const { user: cloudUser, cloudSyncEnabled, cloudDataReady, syncNow } = useSupabaseSync()
   const locationContext = useLocationContext()
-  const { activeCity, weather, weatherStatus, selectCity: selectGlobalCity, useMyLocation: requestLocation, refreshWeather } = locationContext
+  const { activeCity, weather, weatherStatus, lastWeatherCheckedAt, nextWeatherRefreshAt, selectCity: selectGlobalCity, useMyLocation: requestLocation, refreshWeather } = locationContext
   const [mobileMenu, setMobileMenu] = useState(false)
   const [cityQuery, setCityQuery] = useState('')
   const [cityResults, setCityResults] = useState<City[]>([])
@@ -48,11 +57,79 @@ function AppShell() {
   const [showLocationPrompt, setShowLocationPrompt] = useState(() => loadJson<boolean>(KEYS.locationPrompt, false) !== true)
   const [onboardingStep, setOnboardingStep] = useState(0)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [notificationsRead, setNotificationsRead] = useState(false)
-  const [notificationsCleared, setNotificationsCleared] = useState(false)
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => loadJson<AppNotification[]>(KEYS.notifications, []))
+  const hasSavedNotifications = useRef(loadJson<AppNotification[] | null>(KEYS.notifications, null) !== null)
   const navigate = useNavigate()
   const location = useLocation()
   const loadingWeather = weatherStatus === 'updating'
+
+  useEffect(() => {
+    if (!cloudUser || !cloudSyncEnabled || !cloudDataReady) return
+    void syncNow()
+  }, [prefs.theme, prefs.unit, prefs.reduced, prefs.city.name, prefs.city.latitude, prefs.city.longitude, cloudUser, cloudSyncEnabled, cloudDataReady, syncNow])
+
+  useEffect(() => {
+    saveJson(KEYS.notifications, notifications)
+    if (cloudUser && cloudSyncEnabled && cloudDataReady) void syncNow()
+  }, [notifications, cloudUser, cloudSyncEnabled, cloudDataReady, syncNow])
+
+  useEffect(() => {
+    if (!weather || hasSavedNotifications.current || notifications.length > 0) return
+    if (cloudUser && cloudSyncEnabled && !cloudDataReady) return
+    hasSavedNotifications.current = true
+    const now = new Date().toISOString()
+    setNotifications([
+      { id: crypto.randomUUID(), title: 'Weather information loaded', message: `Forecast information for ${weather.city.name} is available. Verify official local alerts.`, category: 'weather', isRead: false, createdAt: now },
+      { id: crypto.randomUUID(), title: 'Preparedness checklist', message: 'Review your completion progress and remaining winter tasks.', category: 'checklist', isRead: false, createdAt: now },
+      { id: crypto.randomUUID(), title: 'Preparedness plan', message: 'Generate or review a plan for your selected activity and weather.', category: 'plan', isRead: false, createdAt: now },
+    ])
+  }, [weather, notifications.length, cloudUser, cloudSyncEnabled, cloudDataReady])
+
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const remote = (event as CustomEvent<AppNotification[]>).detail
+      if (Array.isArray(remote)) {
+        if (remote.length > 0) hasSavedNotifications.current = true
+        setNotifications(current => JSON.stringify(current) === JSON.stringify(remote) ? current : remote)
+      }
+    }
+    window.addEventListener('frostguard:notifications-sync', receive)
+    return () => window.removeEventListener('frostguard:notifications-sync', receive)
+  }, [])
+
+  useEffect(() => {
+    if (!cloudDataReady) return
+    const remote = loadJson<AppNotification[]>(KEYS.notifications, [])
+    if (remote.length > 0 || hasSavedNotifications.current) {
+      hasSavedNotifications.current = true
+      setNotifications(current => JSON.stringify(current) === JSON.stringify(remote) ? current : remote)
+    }
+  }, [cloudDataReady])
+
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const remote = (event as CustomEvent<{ theme: Theme; temperature_unit: string; reduced_motion: boolean; selected_city: City | null }>).detail
+      if (!remote) return
+      setPrefs(current => current.theme === remote.theme
+        && current.unit === remote.temperature_unit
+        && current.reduced === remote.reduced_motion
+        && (!remote.selected_city || (current.city.latitude === remote.selected_city.latitude && current.city.longitude === remote.selected_city.longitude))
+        ? current
+        : {
+            ...current,
+            theme: remote.theme,
+            unit: remote.temperature_unit as Prefs['unit'],
+            reduced: remote.reduced_motion,
+            ...(remote.selected_city ? { city: remote.selected_city } : {}),
+          })
+      if (remote.selected_city
+        && (locationContext.activeCity.latitude !== remote.selected_city.latitude || locationContext.activeCity.longitude !== remote.selected_city.longitude)) {
+        selectGlobalCity(remote.selected_city, 'saved')
+      }
+    }
+    window.addEventListener('frostguard:preferences-sync', receive)
+    return () => window.removeEventListener('frostguard:preferences-sync', receive)
+  }, [locationContext.activeCity.latitude, locationContext.activeCity.longitude, selectGlobalCity, setPrefs])
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -145,18 +222,23 @@ function AppShell() {
           </div>
           <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{activeCity.name}</button>
           <div className="top-actions">
-            <button className="icon-btn notification-button" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell />{!notificationsRead && !notificationsCleared && <span className="notification-dot" />}</button>
+            <button className="icon-btn notification-button" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell />{notifications.some(item => !item.isRead) && <span className="notification-dot" />}</button>
             <button className="icon-btn" title="Theme" onClick={() => setPrefs(p => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}>{prefs.theme === 'dark' ? <Sun /> : <Moon />}</button>
             <button className="icon-btn" title="Settings" onClick={() => navigate('/app/settings')}><Settings /></button>
           </div>
         </header>
-        {notificationsOpen && <div className="notification-panel" role="region" aria-label="Notifications"><div className="card-head"><div><span>NOTIFICATIONS</span><h3>Winter readiness</h3></div><button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></div>{notificationsCleared ? <div className="notification-empty"><Bell /><p>No notifications</p></div> : <><div className="notification-list"><button onClick={() => setNotificationsRead(true)}><Info /><div><b>Weather status</b><p>{weather?.demo ? 'Demonstration weather is shown. Verify conditions with official local sources.' : weather?.cached ? 'Weather is cached. Refresh for the latest available conditions.' : 'The latest available forecast has been loaded.'}</p></div></button><button onClick={() => { setNotificationsRead(true); navigate('/app/checklist') }}><Check /><div><b>Preparedness checklist</b><p>Review your completion progress and remaining winter tasks.</p></div></button><button onClick={() => { setNotificationsRead(true); navigate('/app/plan') }}><ClipboardList /><div><b>Preparedness plan</b><p>Generate or review a plan for your selected activity and weather.</p></div></button></div><div className="notification-actions"><button className="text-link" onClick={() => setNotificationsRead(true)}>Mark all as read</button><button className="text-link" onClick={() => { setNotificationsRead(true); setNotificationsCleared(true) }}>Clear notifications</button></div></>}</div>}
+        {notificationsOpen && <div className="notification-panel" role="region" aria-label="Notifications"><div className="card-head"><div><span>NOTIFICATIONS</span><h3>Winter readiness</h3></div><button className="icon-btn" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)}><X /></button></div>{notifications.length === 0 ? <div className="notification-empty"><Bell /><p>No notifications</p></div> : <><div className="notification-list">{notifications.map(item => <button key={item.id} onClick={() => {
+          setNotifications(current => current.map(notification => notification.id === item.id ? { ...notification, isRead: true } : notification))
+          if (item.category === 'checklist') navigate('/app/checklist')
+          if (item.category === 'plan') navigate('/app/plan')
+          if (item.category === 'weather') navigate('/app/weather')
+        }}><Info /><div><b>{item.title}</b><p>{item.message}</p><small>{new Date(item.createdAt).toLocaleString()}</small></div></button>)}</div><div className="notification-actions"><button className="text-link" onClick={() => setNotifications(current => current.map(item => ({ ...item, isRead: true })))}>Mark all as read</button><button className="text-link" onClick={() => setNotifications([])}>Clear notifications</button></div></>}</div>}
         <div className="content">
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
               <Routes>
-                <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} unit={unit} convert={conversion} onRefresh={() => void refreshWeather()} />} />
-                <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
+                <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} checkedAt={lastWeatherCheckedAt} nextRefreshAt={nextWeatherRefreshAt} weatherStatus={weatherStatus} unit={unit} convert={conversion} onRefresh={() => void refreshWeather(true)} />} />
+                <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} checkedAt={lastWeatherCheckedAt} nextRefreshAt={nextWeatherRefreshAt} weatherStatus={weatherStatus} refreshWeather={() => refreshWeather(true)} unit={unit} convert={conversion} />} />
                 <Route path="checklist" element={<ChecklistPage />} />
                 <Route path="plan" element={<PlanPage weather={weather} />} />
                 <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={activeCity} onCityChange={selectGlobalCity} /></Suspense>} />
@@ -179,27 +261,89 @@ function AppShell() {
 
 function PageLoading() { return <div className="page-loading"><span /><span /><span /></div> }
 
-function WeatherStatus({ weather }: { weather: WeatherData | null }) {
-  if (!weather) return null
-  return <div className="weather-status">{weather.demo ? <span className="demo-badge">DEMO DATA</span> : weather.cached ? <span className="demo-badge muted">CACHED</span> : <span className="live-badge">LIVE</span>}<span>Updated {new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
+function formatWeatherDataTime(weather: WeatherData) {
+  if (weather.dataTimestamp) {
+    const localTimestamp = weather.dataTimestamp.replace('T', ' ')
+    return `${localTimestamp}${weather.city.timezone ? ` ${weather.city.timezone}` : ''}`
+  }
+  try {
+    return new Date(weather.fetchedAt).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: weather.city.timezone,
+    })
+  } catch {
+    return new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  }
 }
 
-function Dashboard({ weather, city, loading, unit, convert, onRefresh }: { weather: WeatherData | null; city: City; loading: boolean; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
+function weatherLabel(code: number) {
+  return weatherCodeDescription(code)
+}
+
+function weatherIcon(code: number, isDay: number | null = 1) {
+  if (code === 0) return isDay === 0 ? Moon : Sun
+  if ([1, 2].includes(code)) return isDay === 0 ? Cloud : CloudSun
+  if (code === 3) return Cloud
+  if (code === 45 || code === 48) return CloudFog
+  if ([51, 53, 55, 56, 57].includes(code)) return CloudDrizzle
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return CloudRain
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return CloudSnow
+  if ([95, 96, 99].includes(code)) return CloudLightning
+  return CloudSun
+}
+
+function weatherSceneClass(code: number, isDay: number | null = 1) {
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'weather-snow'
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'weather-rain'
+  if ([95, 96, 99].includes(code)) return 'weather-storm'
+  if ([45, 48].includes(code)) return 'weather-fog'
+  if (code >= 1 && code <= 3) return 'weather-cloudy'
+  return isDay === 0 ? 'weather-night' : 'weather-clear'
+}
+
+function WeatherStatus({ weather, checkedAt, nextRefreshAt, weatherStatus }: { weather: WeatherData | null; checkedAt: number | null; nextRefreshAt: number | null; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable' }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  if (!weather) return null
+  const secondsRemaining = nextRefreshAt ? Math.max(0, Math.ceil((nextRefreshAt - now) / 1000)) : null
+  const refreshLabel = weatherStatus === 'offline'
+    ? 'Refresh paused offline'
+    : secondsRemaining === null
+      ? 'Next check pending'
+      : `Next check in ${Math.floor(secondsRemaining / 60)}:${String(secondsRemaining % 60).padStart(2, '0')}`
+  return <div className="weather-status" aria-live="polite">
+    {weather.demo ? <span className="demo-badge">DEMO DATA</span> : weather.cached ? <span className="demo-badge muted">CACHED</span> : <span className="live-badge">LIVE</span>}
+    <span>Data: {formatWeatherDataTime(weather)}</span>
+    {checkedAt && <span>Checked {new Date(checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+    <span className="weather-next-refresh">{refreshLabel}</span>
+  </div>
+}
+
+function Dashboard({ weather, city, loading, checkedAt, nextRefreshAt, weatherStatus, unit, convert, onRefresh }: { weather: WeatherData | null; city: City; loading: boolean; checkedAt: number | null; nextRefreshAt: number | null; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable'; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
   const navigate = useNavigate()
   const checklist = loadJson<Array<{ done?: boolean }>>(KEYS.checklist, [])
   const completed = checklist.filter(item => item.done).length
-  const total = checklist.length || 8
+  const total = checklist.length || 1
   const preparedness = Math.round(completed / total * 100)
   const risk = assessWinterRisk(weather ?? {})
-  const chartData = weather?.hourly.slice(0, 12).map(h => ({ time: new Date(h.time).toLocaleTimeString([], { hour: '2-digit' }), temp: typeof h.temperature === 'number' ? convert(h.temperature) : null })) ?? []
+  const tomorrow = weather?.daily[1]
+  const greetingHour = weather?.city.timezone
+    ? Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: weather.city.timezone }).format(new Date()))
+    : new Date().getHours()
+  const greeting = greetingHour < 12 ? 'Good morning' : greetingHour < 18 ? 'Good afternoon' : 'Good evening'
+  const CurrentWeatherIcon = weatherIcon(weather?.code ?? 0, weather?.isDay ?? 1)
   const riskColor = risk.level === 'Low' ? 'success' : risk.level === 'Moderate' ? 'warning' : risk.level === 'Unknown' ? 'muted' : 'danger'
   return <div className="dashboard">
-    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>Good morning, stay prepared.</h1></div><div className="heading-actions"><WeatherStatus weather={weather} /><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
+    <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>{greeting}, stay prepared.</h1></div><div className="heading-actions"><WeatherStatus weather={weather} checkedAt={checkedAt} nextRefreshAt={nextRefreshAt} weatherStatus={weatherStatus} /><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
     {loading && <div className="loading-banner">Loading live weather…</div>}
     <section className="weather-grid">
-      <article className="card hero-weather">
-        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city.name}</h3></div><CloudSnow /></div>
-        <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{(weather?.code ?? 0) >= 71 ? 'Snow showers' : 'Cold conditions'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
+      <article className={`card hero-weather weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
+        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city.name}</h3></div><CurrentWeatherIcon /></div>
+        <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherLabel(weather.code) : 'Conditions unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
         <div className="weather-metrics">
           <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div><div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
           <div><span>Snowfall</span><b>{weather?.snowfall ?? '--'} cm</b></div><div><span>Precipitation</span><b>{weather?.precipitation ?? '--'} mm</b></div>
@@ -220,8 +364,9 @@ function Dashboard({ weather, city, loading, unit, convert, onRefresh }: { weath
         <button className="secondary-btn" onClick={() => navigate('/app/checklist')}>Open checklist</button>
       </article>
       <article className="card forecast-card">
-        <div className="card-head"><div><span>7-DAY FORECAST</span><h3>Temperature trend</h3></div></div>
-        <Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={chartData} dataKey="temp" /></Suspense>
+        <div className="card-head"><div><span>TOMORROW</span><h3>Forecast preview</h3></div>{tomorrow && (() => { const Icon = weatherIcon(tomorrow.code); return <Icon /> })()}</div>
+        <p>{tomorrow ? `${weatherLabel(tomorrow.code)} · ${convert(tomorrow.min)}${unit} to ${convert(tomorrow.max)}${unit}` : 'Forecast unavailable.'}</p>
+        <button className="text-link" onClick={() => navigate('/app/weather')}>View detailed forecast <ChevronRight /></button>
       </article>
       <article className="card quick-card">
         <div className="card-head"><div><span>QUICK ACTIONS</span><h3>Stay ready</h3></div></div>
@@ -247,36 +392,53 @@ function Landing() {
   </div>
 }
 
-function WeatherPage({ weather, loading, unit, convert }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string }) {
+function WeatherPage({ weather, loading, checkedAt, nextRefreshAt, weatherStatus, refreshWeather, unit, convert }: { weather: WeatherData | null; loading: boolean; checkedAt: number | null; nextRefreshAt: number | null; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable'; refreshWeather: () => Promise<void>; unit: string; convert: (n: number | null) => number | string }) {
+  const [selectedDate, setSelectedDate] = useState('')
+  const [metric, setMetric] = useState<'temperature' | 'precipitation' | 'wind' | 'uv'>('temperature')
+  useEffect(() => {
+    if (weather?.daily[0]) setSelectedDate(weather.daily[0].date)
+  }, [weather?.city.latitude, weather?.city.longitude, weather?.daily[0]?.date])
   const risk = assessWinterRisk(weather ?? {})
-  const windData = weather?.hourly.slice(0, 12).map(h => ({ time: new Date(h.time).getHours() + ':00', value: Number(h.temperature ?? 0) })) ?? []
-  const weatherCondition = (code: number) => code === 0 ? 'Clear' : code <= 3 ? 'Partly cloudy' : code <= 48 ? 'Fog' : code <= 67 ? 'Rain' : code <= 77 ? 'Snow' : code <= 82 ? 'Rain showers' : code <= 86 ? 'Snow showers' : 'Thunderstorms'
-  const ConditionIcon = weather?.code == null ? CloudSun : weather.code === 0 ? Sun : weather.code <= 3 ? CloudSun : weather.code <= 67 ? CloudRain : weather.code <= 86 ? CloudSnow : CloudRain
-  return <div><div className="page-heading"><div><p className="eyebrow">WEATHER INTELLIGENCE</p><h1>Local winter conditions</h1></div><WeatherStatus weather={weather} /></div>
+  const selectedHours = weather?.hourly.filter(hour => hour.time.slice(0, 10) === selectedDate).slice(0, 24) ?? []
+  const metricLabel = metric === 'temperature' ? `Temperature (${unit})` : metric === 'precipitation' ? 'Precipitation (mm)' : metric === 'wind' ? 'Wind (km/h)' : 'UV index'
+  const metricValue = (hour: WeatherData['hourly'][number]) => {
+    if (metric === 'temperature') return hour.temperature == null ? null : Number(convert(hour.temperature))
+    if (metric === 'precipitation') return hour.precipitation ?? null
+    if (metric === 'wind') return hour.wind ?? null
+    return hour.uvIndex ?? null
+  }
+  const chartData = selectedHours.map(hour => ({ time: hour.time.slice(11, 16), value: metricValue(hour) }))
+  const ConditionIcon = weatherIcon(weather?.code ?? 0, weather?.isDay ?? 1)
+  return <div><div className="page-heading"><div><p className="eyebrow">WEATHER INTELLIGENCE</p><h1>Local winter conditions</h1></div><div className="heading-actions"><WeatherStatus weather={weather} checkedAt={checkedAt} nextRefreshAt={nextRefreshAt} weatherStatus={weatherStatus} /><button className="secondary-btn" onClick={() => void refreshWeather()} disabled={loading}><RefreshCw /> Refresh weather</button></div></div>
     {loading && <div className="loading-banner">Loading live weather…</div>}
-    <article className="card current-weather-details">
+    <article className={`card current-weather-details weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
       <div className="card-head"><div><span>CURRENT CONDITIONS</span><h3>{weather?.city.name ?? 'Location unavailable'}</h3></div><ConditionIcon /></div>
-      <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherCondition(weather.code) : 'Unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
+      <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherLabel(weather.code) : 'Unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
       <div className="weather-metrics">
         <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div>
         <div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
         <div><span>Gusts</span><b>{weather?.gust ?? '--'} km/h</b></div>
+        <div><span>Wind direction</span><b>{weather?.windDirection == null ? '--' : `${weather.windDirection}°`}</b></div>
         <div><span>Rain</span><b>{weather?.rain ?? '--'} mm</b></div>
         <div><span>Snowfall</span><b>{weather?.snowfall ?? '--'} cm</b></div>
         <div><span>Precipitation</span><b>{weather?.precipitation ?? '--'} mm</b></div>
-        <div><span>Precipitation probability</span><b>{weather?.hourly[0]?.precipProbability ?? '--'}%</b></div>
+        <div><span>Precipitation probability</span><b>{weather?.precipProbability ?? '--'}%</b></div>
+        <div><span>Surface pressure</span><b>{weather?.pressure == null ? '--' : `${Math.round(weather.pressure)} hPa`}</b></div>
+        <div><span>Visibility</span><b>{weather?.visibility == null ? '--' : `${(weather.visibility / 1000).toFixed(1)} km`}</b></div>
+        <div><span>UV index</span><b>{weather?.uvIndex ?? '--'}</b></div>
       </div>
-      {weather && <p className="small-note">Timezone: {weather.city.timezone ?? 'Auto-detected'} · Updated {new Date(weather.fetchedAt).toLocaleString()} · Sunrise {weather.sunrise ? new Date(weather.sunrise).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--'} · Sunset {weather.sunset ? new Date(weather.sunset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--'}</p>}
+      {weather && <p className="small-note">Provider data time: {formatWeatherDataTime(weather)} · Sunrise {weather.sunrise?.slice(11, 16) ?? '--'} · Sunset {weather.sunset?.slice(11, 16) ?? '--'} · Open-Meteo forecast; verify official local alerts.</p>}
     </article>
-    <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>7-DAY OUTLOOK</span><h3>{weather?.city.name}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => <div key={day.date}><b>{new Date(day.date + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</b>{day.code === 0 ? <Sun /> : day.code <= 67 ? <CloudRain /> : day.code <= 86 ? <CloudSnow /> : <CloudRain />}<strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span></div>)}</div></article>
+    <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>7-DAY OUTLOOK</span><h3>{weather?.city.name ?? 'Forecast unavailable'}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => { const Icon = weatherIcon(day.code); return <button type="button" className={`forecast-day ${selectedDate === day.date ? 'active' : ''}`} aria-pressed={selectedDate === day.date} key={day.date} onClick={() => setSelectedDate(day.date)}><b>{new Date(`${day.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</b><Icon /><strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span><small>{day.precipProbability ?? '--'}% precip.</small></button> })}</div></article>
       <article className="card"><div className="card-head"><div><span>RISK ASSESSMENT</span><h3>{risk.level} risk</h3></div><Shield /></div><p className="risk-notice">Educational estimate only—not an official emergency warning.</p><ul className="factor-list">{risk.factors.map(f => <li key={f}><Info />{f}</li>)}</ul><h4>Suggested actions</h4><ul>{risk.actions.map(a => <li key={a}><Check />{a}</li>)}</ul><a className="official-link" href="https://www.weather.gov/" target="_blank" rel="noreferrer">Official weather & emergency information <ChevronRight /></a></article></div>
-    <article className="card hourly-forecast-card"><div className="card-head"><div><span>NEXT 24 HOURS</span><h3>Hourly forecast</h3></div></div><div className="forecast-row hourly-row">{weather?.hourly.slice(0,24).map(hour => { const Icon = hour.code === 0 ? Sun : hour.code <= 67 ? CloudRain : hour.code <= 86 ? CloudSnow : CloudRain; return <div key={hour.time}><b>{new Date(hour.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b><Icon /><strong>{convert(hour.temperature)}°</strong><span>{hour.precipProbability ?? '--'}% rain/snow</span></div> })}</div></article>
-    <article className="card wide-chart"><div className="card-head"><div><span>TEMPERATURE TREND</span><h3>Next 12 hours</h3></div></div><Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={windData} dataKey="value" tall color="#8B5CF6" /></Suspense></article>
+    <article className="card hourly-forecast-card"><div className="card-head"><div><span>SELECTED DAY · {selectedDate || '—'}</span><h3>Hourly forecast</h3></div></div><div className="forecast-row hourly-row">{selectedHours.map(hour => { const Icon = weatherIcon(hour.code, hour.isDay ?? 1); return <div key={hour.time}><b>{hour.time.slice(11, 16)}</b><Icon /><strong>{convert(hour.temperature)}°</strong><span>{hour.precipProbability ?? '--'}% precip.</span></div> })}</div>{selectedHours.length === 0 && <p className="small-note">Hourly forecast unavailable for the selected date.</p>}</article>
+    <article className="card wide-chart"><div className="card-head"><div><span>FORECAST DETAIL</span><h3>{metricLabel}</h3></div><div className="segmented">{(['temperature', 'precipitation', 'wind', 'uv'] as const).map(value => <button key={value} className={metric === value ? 'active' : ''} aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'uv' ? 'UV' : value}</button>)}</div></div><Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={chartData} dataKey="value" tall color="#8B5CF6" /></Suspense></article>
   </div>
 }
 
 type PlanItem = { id: string; title: string; detail: string; done: boolean }
 type SavedPlan = {
+  cloudId?: string
   activity: string
   items: PlanItem[]
   createdAt: string
@@ -285,11 +447,34 @@ type SavedPlan = {
   riskLevel: string
 }
 
+const isCloudUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+
 function PlanPage({ weather }: { weather: WeatherData | null }) {
-  const cloud = useSupabaseSync()
-  const [saved, setSaved] = useState<SavedPlan | null>(() => loadJson<SavedPlan | null>(KEYS.plan, null))
+  const { user: cloudUser, cloudSyncEnabled, cloudDataReady, syncNow } = useSupabaseSync()
+  const [saved, setSaved] = useState<SavedPlan | null>(() => {
+    const plan = loadJson<SavedPlan | null>(KEYS.plan, null)
+    return plan ? { ...plan, items: plan.items.map(item => isCloudUuid(item.id) ? item : { ...item, id: crypto.randomUUID() }) } : null
+  })
   const [activity, setActivity] = useState(() => saved?.activity ?? 'Preparing for a winter storm')
   const [items, setItems] = useState<PlanItem[]>(() => saved?.items ?? [])
+
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const remote = (event as CustomEvent<SavedPlan | null>).detail
+      setSaved(current => JSON.stringify(current) === JSON.stringify(remote) ? current : remote)
+      setActivity(current => current === (remote?.activity ?? 'Preparing for a winter storm') ? current : remote?.activity ?? 'Preparing for a winter storm')
+      setItems(current => JSON.stringify(current) === JSON.stringify(remote?.items ?? []) ? current : remote?.items ?? [])
+    }
+    window.addEventListener('frostguard:plan-sync', receive)
+    return () => window.removeEventListener('frostguard:plan-sync', receive)
+  }, [])
+
+  useEffect(() => {
+    if (!saved) return
+    const updated = { ...saved, activity, items }
+    saveJson(KEYS.plan, updated)
+    if (cloudUser && cloudSyncEnabled && cloudDataReady) void syncNow()
+  }, [activity, items, saved, cloudUser, cloudSyncEnabled, cloudDataReady, syncNow])
 
   const generate = () => {
     const risk = assessWinterRisk(weather ?? {})
@@ -311,7 +496,7 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
       detail: risk.factors.join('. ') + '. These are educational indicators, not official warnings.',
       done: false,
     }
-    setItems([...base, ...(byActivity[activity] ?? []), weatherItem])
+    setItems([...base, ...(byActivity[activity] ?? []), weatherItem].map(item => ({ ...item, id: crypto.randomUUID() })))
   }
 
   const save = () => {
@@ -326,7 +511,14 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
     }
     setSaved(plan)
     saveJson(KEYS.plan, plan)
-    if (cloud.user) void cloud.syncNow()
+  }
+  const deletePlan = () => {
+    if (!saved || !confirm('Delete this preparedness plan from this device and, when Cloud Sync is enabled, your private account?')) return
+    if (saved.cloudId) saveJson(KEYS.planDeletes, [...new Set([...loadJson<string[]>(KEYS.planDeletes, []), saved.cloudId])])
+    saveJson(KEYS.plan, null)
+    setSaved(null)
+    setItems([])
+    if (cloudUser && cloudSyncEnabled && cloudDataReady) void syncNow()
   }
   const exportPlan = () => {
     const risk = assessWinterRisk(weather ?? {})
@@ -357,7 +549,7 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
             <div className="plan-meta"><div><span>Location</span><b>{weather?.city.name ?? 'Location unavailable'}</b></div><div><span>Weather updated</span><b>{weather?.fetchedAt ? new Date(weather.fetchedAt).toLocaleString() : 'Unavailable'}</b></div><div><span>Educational risk</span><b>{assessWinterRisk(weather ?? {}).level}</b></div></div>
             <div className="progress"><span style={{ width: `${progress}%` }} /></div>
             {items.map(item => <label className={`plan-item ${item.done ? 'done' : ''}`} key={item.id}><input type="checkbox" checked={item.done} onChange={e => setItems(current => current.map(entry => entry.id === item.id ? { ...entry, done: e.target.checked } : entry))} /><span><b>{item.title}</b><small>{item.detail}</small></span></label>)}
-            <div className="plan-actions"><button className="secondary-btn" onClick={save}>Save plan</button><button className="secondary-btn" onClick={exportPlan}>Export plan</button></div>
+            <div className="plan-actions"><button className="secondary-btn" onClick={save}>Save plan</button><button className="secondary-btn" onClick={exportPlan}>Export plan</button>{saved && <button className="danger-outline" onClick={deletePlan}>Delete plan</button>}</div>
             {saved && <p className="small-note">Last saved locally: {new Date(saved.createdAt).toLocaleString()}</p>}
           </>}
         </article>
@@ -366,22 +558,24 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
   )
 }
 
-const checklistSeed = [
-  ['Home preparedness', 'Prepare warm clothing'], ['Home preparedness', 'Check official weather information'], ['Outdoor safety', 'Charge your phone'], ['Outdoor safety', 'Keep a flashlight available'],
-  ['Vehicle preparedness', 'Prepare a winter travel kit'], ['Emergency supplies', 'Prepare drinking water'], ['Emergency supplies', 'Prepare essential personal supplies'], ['Family safety', 'Prepare an emergency contact list'],
-]
+const checklistSeed = [['Home preparedness', 'Prepare warm clothing']]
 type ChecklistItem = { id: string; category: string; title: string; done: boolean; custom?: boolean }
 function ChecklistPage() {
-  const [items, setItems] = useState<ChecklistItem[]>(() => { const saved = loadJson<ChecklistItem[] | null>(KEYS.checklist, null); return saved ?? checklistSeed.map(([category, title], i) => ({ id: String(i), category, title, done: false })) })
-  const cloud = useSupabaseSync()
+  const [items, setItems] = useState<ChecklistItem[]>(() => {
+    const saved = loadJson<ChecklistItem[] | null>(KEYS.checklist, null)
+    return saved
+      ? saved.map(item => isCloudUuid(item.id) ? item : { ...item, id: crypto.randomUUID() })
+      : checklistSeed.map(([category, title]) => ({ id: crypto.randomUUID(), category, title, done: false }))
+  })
+  const { user: cloudUser, cloudSyncEnabled, cloudDataReady, syncChecklist } = useSupabaseSync()
   const [filter, setFilter] = useState<'all' | 'completed' | 'incomplete'>('all')
   const [category, setCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [custom, setCustom] = useState('')
   useEffect(() => saveJson(KEYS.checklist, items), [items])
   useEffect(() => {
-    if (cloud.user) void cloud.syncChecklist(items)
-  }, [items, cloud.user, cloud.syncChecklist])
+    if (cloudUser && cloudSyncEnabled && cloudDataReady) void syncChecklist(items)
+  }, [items, cloudUser, cloudSyncEnabled, cloudDataReady, syncChecklist])
   useEffect(() => {
     const receive = (event: Event) => {
       const checklist = (event as CustomEvent<ChecklistItem[]>).detail
@@ -410,12 +604,16 @@ function ChecklistPage() {
   const progress = items.length ? Math.round(items.filter(i => i.done).length / items.length * 100) : 0
   const categories = [...new Set(items.map(i => i.category))]
   const add = () => { if (!custom.trim()) return; setItems(v => [...v, { id: crypto.randomUUID(), category: 'Emergency supplies', title: custom.trim(), done: false, custom: true }]); setCustom('') }
+  const removeItem = (item: ChecklistItem) => {
+    saveJson(KEYS.checklistDeletes, [...new Set([...loadJson<string[]>(KEYS.checklistDeletes, []), item.id])])
+    setItems(current => current.filter(entry => entry.id !== item.id))
+  }
   return <div><div className="page-heading"><div><p className="eyebrow">PREPAREDNESS</p><h1>Winter safety checklist</h1></div><button className="danger-outline" onClick={() => { if (confirm('Reset all checklist items?')) setItems(v => v.map(i => ({ ...i, done: false }))) }}>Reset</button></div>
     <div className="checklist-layout"><article className="card checklist-main"><div className="checklist-toolbar"><div className="segmented">{(['all', 'incomplete', 'completed'] as const).map(f => <button className={filter === f ? 'active' : ''} onClick={() => setFilter(f)} key={f}>{f}</button>)}</div><div className="checklist-filters"><input aria-label="Search checklist" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search tasks" /><select aria-label="Filter by category" value={category} onChange={e => setCategory(e.target.value)}><option>All</option>{categories.map(c => <option key={c}>{c}</option>)}</select></div><div className="add-item"><input value={custom} onChange={e => setCustom(e.target.value)} placeholder="Add a custom task" onKeyDown={e => e.key === 'Enter' && add()} /><button onClick={add}>Add</button></div></div>
       <div className="progress"><span style={{ width: `${progress}%` }} /></div><p className="progress-label">{progress}% complete · {items.filter(i => i.done).length} of {items.length} tasks</p>
       {shown.length === 0
         ? <div className="checklist-empty"><Check /><h3>No matching tasks</h3><p>Change the filters or add a custom item.</p></div>
-        : shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`${item.done ? 'Uncomplete' : 'Complete'} ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div>{item.custom && <><button className="text-link" aria-label={`Edit ${item.title}`} onClick={() => { const next = window.prompt('Edit checklist item', item.title)?.trim(); if (next) setItems(current => current.map(entry => entry.id === item.id ? { ...entry, title: next } : entry)) }}>Edit</button><button className="icon-btn delete" aria-label={`Delete ${item.title}`} onClick={() => setItems(v => v.filter(i => i.id !== item.id))}><X /></button></>}</div>)}
+        : shown.map(item => <div className={`check-row ${item.done ? 'done' : ''}`} key={item.id}><button aria-label={`${item.done ? 'Uncomplete' : 'Complete'} ${item.title}`} onClick={() => setItems(v => v.map(i => i.id === item.id ? { ...i, done: !i.done } : i))}><span>{item.done && <Check />}</span></button><div><b>{item.title}</b><small>{item.category}</small></div><button className="text-link" aria-label={`Edit ${item.title}`} onClick={() => { const next = window.prompt('Edit checklist item', item.title)?.trim(); if (next) setItems(current => current.map(entry => entry.id === item.id ? { ...entry, title: next } : entry)) }}>Edit</button><button className="icon-btn delete" aria-label={`Delete ${item.title}`} onClick={() => removeItem(item)}><X /></button></div>)}
     </article><aside><article className="card"><div className="card-head"><div><span>CATEGORY PROGRESS</span><h3>Your coverage</h3></div></div>{categories.map(c => { const group = items.filter(i => i.category === c); const pct = Math.round(group.filter(i => i.done).length / group.length * 100); return <div className="category-stat" key={c}><div><b>{c}</b><span>{pct}%</span></div><div className="progress"><span style={{ width: `${pct}%` }} /></div></div> })}</article><article className="card recommendation"><Shield /><div><b>Next best action</b><p>{items.find(i => !i.done)?.title ?? 'All essential tasks completed.'}</p></div></article></aside></div>
   </div>
 }
@@ -424,10 +622,43 @@ function AssistantPage() {
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadJson<ChatMessage[]>(KEYS.chat, []))
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [status, setStatus] = useState<'Live Gemini' | 'Offline Safety Guide' | 'Service unavailable' | 'AI not configured' | 'AI disabled'>('Offline Safety Guide')
-  const prompts = ['How can I prepare for a winter storm?', 'What should I include in a winter emergency kit?', 'How can I prepare my home for freezing weather?', 'What should I check before traveling in winter?']
+  const [allowOptionalAi, setAllowOptionalAi] = useState(false)
+  const [localModelReady, setLocalModelReady] = useState(isLocalAssistantReady)
+  const [useLocalModel, setUseLocalModel] = useState(false)
+  const [localModelProgress, setLocalModelProgress] = useState(0)
+  const [localModelProgressText, setLocalModelProgressText] = useState('')
+  const [localModelError, setLocalModelError] = useState('')
+  const [localModelConsentOpen, setLocalModelConsentOpen] = useState(false)
+  const [status, setStatus] = useState<'Live Gemini' | 'Offline Safety Guide' | 'Service unavailable' | 'AI not configured' | 'AI disabled' | 'Loading local model' | 'Local model ready' | 'Local model unavailable'>('Offline Safety Guide')
+  const { weather } = useLocationContext()
+  const webGpuSupported = typeof Worker !== 'undefined' && typeof navigator !== 'undefined' && 'gpu' in navigator
+  const prompts = ['What is the weather in London?', 'Will it snow tomorrow?', 'What is my current winter risk?', 'How should I prepare for freezing weather?']
   useEffect(() => saveJson(KEYS.chat, messages), [messages])
+  const loadLocalModel = async () => {
+    setLocalModelConsentOpen(false)
+    setLocalModelError('')
+    setLocalModelProgress(0)
+    setLocalModelProgressText('Preparing browser-based model…')
+    setStatus('Loading local model')
+    try {
+      await initializeLocalAssistant((progress, text) => {
+        setLocalModelProgress(Math.max(0, Math.min(1, progress)))
+        setLocalModelProgressText(text)
+      })
+      setLocalModelReady(true)
+      setUseLocalModel(true)
+      setStatus('Local model ready')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Local model initialization failed.'
+      setLocalModelError(message)
+      setStatus('Local model unavailable')
+    }
+  }
   useEffect(() => {
+    if (!allowOptionalAi) {
+      if (!localModelReady || !useLocalModel) setStatus('Offline Safety Guide')
+      return
+    }
     let active = true
     getAssistantStatus().then(mode => {
       if (!active) return
@@ -442,7 +673,7 @@ function AssistantPage() {
               : 'Offline Safety Guide')
     })
     return () => { active = false }
-  }, [])
+  }, [allowOptionalAi, localModelReady, useLocalModel])
   const send = async (text = input) => {
     const clean = text.trim()
     if (!clean || loading) return
@@ -450,36 +681,87 @@ function AssistantPage() {
     setMessages(next)
     setInput('')
     setLoading(true)
-    const result = await askAssistant(next)
-    setMessages([...next, { role: 'assistant', content: result.content }])
-    setStatus(result.mode === 'live'
-      ? 'Live Gemini'
-      : result.mode === 'offline'
-        ? 'Offline Safety Guide'
-        : result.mode === 'not-configured'
-          ? 'AI not configured'
-          : result.mode === 'disabled'
-            ? 'AI disabled'
-            : 'Service unavailable')
-    setLoading(false)
+    try {
+      const currentWeatherAnswer = await answerWeatherQuestion(clean, weather)
+      let response: { content: string; mode: 'weather' | 'offline' | 'local' | 'live' | 'not-configured' | 'disabled' | 'unavailable' } = currentWeatherAnswer
+        ? { content: currentWeatherAnswer, mode: 'weather' as const }
+        : { content: '', mode: 'offline' as const }
+      if (!currentWeatherAnswer && useLocalModel && localModelReady) {
+        try {
+          response = { content: await askLocalAssistant(next), mode: 'local' }
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : 'The local model could not respond.'
+          setLocalModelError(reason)
+          setStatus('Local model unavailable')
+          response = { content: `The local model could not respond; predefined Safety Guide guidance is shown instead.\n\n${offlineAnswer(clean)}`, mode: 'offline' }
+        }
+      } else if (!currentWeatherAnswer && allowOptionalAi && status === 'Live Gemini') {
+        const result = await askAssistant(next)
+        response = { content: result.content, mode: result.mode }
+      } else if (!currentWeatherAnswer) {
+        response = { content: offlineAnswer(clean), mode: 'offline' }
+      }
+      setMessages([...next, { role: 'assistant', content: response.content }])
+      if (response.mode === 'local') setStatus('Local model ready')
+      else if (response.mode === 'live') setStatus('Live Gemini')
+      else if (response.mode === 'not-configured') setStatus('AI not configured')
+      else if (response.mode === 'disabled') setStatus('AI disabled')
+      else if (response.mode === 'unavailable') setStatus('Service unavailable')
+      else if (!useLocalModel || currentWeatherAnswer) setStatus('Offline Safety Guide')
+    } catch (error) {
+      setMessages([...next, { role: 'assistant', content: error instanceof Error ? `I couldn't answer that right now: ${error.message}` : 'I could not answer that right now.' }])
+      setStatus('Service unavailable')
+    } finally {
+      setLoading(false)
+    }
   }
   const retry = () => { if (messages.length) send(messages[messages.length - 2]?.role === 'user' ? messages[messages.length - 2].content : '') }
   const copyLast = async () => { const last = [...messages].reverse().find(message => message.role === 'assistant'); if (last) await navigator.clipboard?.writeText(last.content) }
   const clearConversation = () => { setMessages([]); setStatus('Offline Safety Guide'); saveJson(KEYS.chat, []) }
-  return <div><div className="page-heading"><div><p className="eyebrow">GENERAL EDUCATIONAL GUIDANCE</p><h1>Safety assistant</h1></div><span className={`ai-status ${status === 'Live Gemini' ? 'live' : status === 'Service unavailable' || status === 'AI disabled' || status === 'AI not configured' ? 'unavailable' : ''}`}>{status === 'Live Gemini' ? <><span />Live Gemini</> : status === 'Service unavailable' ? <><Info />Service unavailable — rules-based fallback shown</> : status === 'AI not configured' ? <><Shield />AI not configured — offline predefined guide</> : status === 'AI disabled' ? <><Shield />AI disabled — offline predefined guide</> : <><Shield />Offline Safety Guide — predefined guidance, not a live AI model</>}</span></div>
-    <div className="chat-layout"><aside className="card prompt-panel"><div className="assistant-identity"><div>AI</div><span><b>FrostGuard Guide</b><small>Winter preparedness</small></span></div><h3>Suggested questions</h3>{prompts.map(p => <button key={p} onClick={() => send(p)}>{p}<ChevronRight /></button>)}<div className="assistant-sources"><h3>Educational sources</h3><a href="https://www.ready.gov/winter-weather" target="_blank" rel="noreferrer">Ready.gov winter weather</a><a href="https://www.weather.gov/safety/winter" target="_blank" rel="noreferrer">NWS winter safety</a></div></aside>
+  const visibleStatus = useLocalModel
+    ? status === 'Local model unavailable' ? 'Local model unavailable — predefined guide shown' : status === 'Loading local model' ? 'Loading local model in this browser' : 'Local WebLLM model enabled'
+    : status === 'Live Gemini' ? 'Optional Gemini enabled'
+      : status === 'Service unavailable' ? 'Optional service unavailable — predefined fallback shown'
+        : status === 'AI not configured' ? 'Optional Gemini not configured — predefined guide'
+          : status === 'AI disabled' ? 'Optional Gemini disabled — predefined guide'
+            : 'Offline Safety Guide — predefined guidance'
+  return <div><div className="page-heading"><div><p className="eyebrow">GENERAL EDUCATIONAL GUIDANCE</p><h1>Safety assistant</h1></div><span className={`ai-status ${status === 'Live Gemini' || status === 'Local model ready' ? 'live' : status === 'Service unavailable' || status === 'AI disabled' || status === 'AI not configured' || status === 'Local model unavailable' ? 'unavailable' : ''}`}>{visibleStatus}</span></div>
+    <div className="chat-layout"><aside className="card prompt-panel"><div className="assistant-identity"><div>FG</div><span><b>FrostGuard Guide</b><small>{useLocalModel ? 'Optional generative model running locally' : 'Predefined rules-based safety guidance'}</small></span></div>
+      <section className="local-ai-panel">
+        <h3>Optional local AI</h3>
+        <p><code>{LOCAL_MODEL_ID}</code> runs in your browser with WebGPU. This Apache-2.0 licensed model is optional. Your prompts stay in this browser when local mode is selected.</p>
+        {!localModelReady && <button className="secondary-btn" disabled={!webGpuSupported || status === 'Loading local model'} onClick={() => setLocalModelConsentOpen(true)}>{status === 'Loading local model' ? 'Loading model…' : 'Set up local AI'}</button>}
+        {!webGpuSupported && <p className="small-note" role="status">WebGPU is not available in this browser. The predefined Safety Guide remains available.</p>}
+        {localModelReady && <label className="checkbox"><input type="checkbox" checked={useLocalModel} onChange={event => setUseLocalModel(event.target.checked)} /><span>Use local generative model for general questions</span></label>}
+        {status === 'Loading local model' && <div className="local-model-progress" role="status"><progress max="1" value={localModelProgress} /><span>{Math.round(localModelProgress * 100)}% · {localModelProgressText || 'Initializing model…'}</span></div>}
+        {localModelError && <p className="local-model-error" role="alert">{localModelError}</p>}
+      </section>
+      <label className="checkbox optional-ai"><input type="checkbox" checked={allowOptionalAi} onChange={event => setAllowOptionalAi(event.target.checked)} /><span>Allow optional Gemini for general questions. Weather questions always use Open-Meteo data in this app.</span></label><h3>Suggested questions</h3>{prompts.map(p => <button key={p} onClick={() => send(p)}>{p}<ChevronRight /></button>)}<div className="assistant-sources"><h3>Educational sources</h3><a href="https://www.ready.gov/winter-weather" target="_blank" rel="noreferrer">Ready.gov winter weather</a><a href="https://www.weather.gov/safety/winter" target="_blank" rel="noreferrer">NWS winter safety</a></div></aside>
       <article className="card chat-card"><div className="chat-toolbar"><button className="text-link" onClick={copyLast}>Copy response</button><button className="text-link" onClick={retry} disabled={loading}>Retry</button><button className="text-link" onClick={clearConversation}>Clear conversation</button></div><div className="chat-messages">{messages.length === 0 && <div className="chat-empty"><MessageCircle /><h3>How can I help you prepare?</h3><p>Ask about winter storms, emergency kits, home safety, travel, or supporting family.</p></div>}{messages.map((m, i) => <div key={`${m.role}-${i}`} className={`message ${m.role}`}>{m.role === 'assistant' && <div className="bot-avatar">AI</div>}<p>{m.content}</p></div>)}{loading && <div className="message assistant"><div className="bot-avatar">AI</div><div className="typing"><span /><span /><span /></div></div>}</div><form className="chat-input" onSubmit={e => { e.preventDefault(); send() }}><input aria-label="Safety question" value={input} onChange={e => setInput(e.target.value)} placeholder="Ask a winter safety question…" disabled={loading} /><button type="submit" aria-label="Send"><ChevronRight /></button></form></article></div>
+      {localModelConsentOpen && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="local-model-consent-title"><div className="modal"><h2 id="local-model-consent-title">Download optional local model?</h2><p>This downloads the Qwen2.5 0.5B model and WebLLM runtime files from their public model host to this browser. The initial download may be several hundred megabytes and requires compatible WebGPU hardware and storage. No model download or local inference starts until you confirm.</p><p className="small-note">The model is Apache-2.0 licensed. Local generation may be inaccurate; verify safety decisions with official sources. Weather questions use live Open-Meteo forecast data instead.</p><div className="modal-actions"><button className="secondary-btn" onClick={() => setLocalModelConsentOpen(false)}>Cancel</button><button className="primary-btn" onClick={() => void loadLocalModel()}>I consent — download model</button></div></div></div>}
   </div>
 }
 
 type SosRecord = { id: string; type: string; created: string }
 function SOSPage({ weather }: { weather: WeatherData | null }) {
+  const { user: cloudUser, cloudSyncEnabled, cloudDataReady, syncNow } = useSupabaseSync()
   const [open, setOpen] = useState(false)
   const [type, setType] = useState('Severe winter conditions')
   const [includeLocation, setIncludeLocation] = useState(false)
   const [result, setResult] = useState<SosRecord | null>(null)
   const [history, setHistory] = useState<SosRecord[]>(() => loadJson<SosRecord[]>(KEYS.sos, []))
-  useEffect(() => saveJson(KEYS.sos, history), [history])
+  useEffect(() => {
+    saveJson(KEYS.sos, history)
+    if (cloudUser && cloudSyncEnabled && cloudDataReady) void syncNow()
+  }, [history, cloudUser, cloudSyncEnabled, cloudDataReady, syncNow])
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const remote = (event as CustomEvent<SosRecord[]>).detail
+      setHistory(current => JSON.stringify(current) === JSON.stringify(remote) ? current : remote)
+    }
+    window.addEventListener('frostguard:sos-sync', receive)
+    return () => window.removeEventListener('frostguard:sos-sync', receive)
+  }, [])
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', close)
@@ -517,11 +799,30 @@ function SOSPage({ weather }: { weather: WeatherData | null }) {
 
 type Incident = { id: string; category: string; location: string; status: string; created: string }
 function CommunityPage() {
-  const [incidents, setIncidents] = useState<Incident[]>(() => loadJson<Incident[]>(KEYS.incidents, [{ id: 'demo-1', category: 'Power outage', location: 'Fictional North District', status: 'Simulated', created: new Date(Date.now() - 86400000).toISOString() }, { id: 'demo-2', category: 'Road hazard', location: 'Fictional Central Route', status: 'Monitoring', created: new Date(Date.now() - 172800000).toISOString() }]))
+  const { user: cloudUser, cloudSyncEnabled, cloudDataReady, syncNow } = useSupabaseSync()
+  const [incidents, setIncidents] = useState<Incident[]>(() => {
+    const saved = loadJson<Incident[] | null>(KEYS.incidents, null)
+    const initial = saved ?? [
+      { id: crypto.randomUUID(), category: 'Power outage', location: 'Fictional North District', status: 'Simulated', created: new Date(Date.now() - 86400000).toISOString() },
+      { id: crypto.randomUUID(), category: 'Road hazard', location: 'Fictional Central Route', status: 'Monitoring', created: new Date(Date.now() - 172800000).toISOString() },
+    ]
+    return initial.map(item => isCloudUuid(item.id) ? item : { ...item, id: crypto.randomUUID() })
+  })
   const [category, setCategory] = useState('All')
   const [location, setLocation] = useState('')
   const [search, setSearch] = useState('')
-  useEffect(() => saveJson(KEYS.incidents, incidents), [incidents])
+  useEffect(() => {
+    saveJson(KEYS.incidents, incidents)
+    if (cloudUser && cloudSyncEnabled && cloudDataReady) void syncNow()
+  }, [incidents, cloudUser, cloudSyncEnabled, cloudDataReady, syncNow])
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const remote = (event as CustomEvent<Incident[]>).detail
+      setIncidents(current => JSON.stringify(current) === JSON.stringify(remote) ? current : remote)
+    }
+    window.addEventListener('frostguard:incidents-sync', receive)
+    return () => window.removeEventListener('frostguard:incidents-sync', receive)
+  }, [])
   const report = () => { if (!location.trim()) return; setIncidents(v => [{ id: crypto.randomUUID(), category, location: location.trim(), status: 'Simulated', created: new Date().toISOString() }, ...v]); setLocation('') }
   const filtered = incidents.filter(i =>
     (category === 'All' || i.category === category) &&
@@ -560,6 +861,7 @@ function ResourcesPage() {
 function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<SetStateAction<Prefs>> }) {
   const cloud = useSupabaseSync()
   const [email, setEmail] = useState('')
+  const [profileDraft, setProfileDraft] = useState(cloud.profileName)
   const [password, setPassword] = useState('')
   const [recoveryPassword, setRecoveryPassword] = useState('')
   const [authMessage, setAuthMessage] = useState('')
@@ -567,6 +869,14 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
     new URLSearchParams(window.location.search).has('recovery') ? 'recovery' : 'link',
   )
   const [authBusy, setAuthBusy] = useState(false)
+  useEffect(() => setProfileDraft(cloud.profileName), [cloud.profileName])
+  const saveProfile = async () => {
+    setAuthBusy(true)
+    setAuthMessage('')
+    const error = await cloud.updateProfile(profileDraft)
+    setAuthMessage(error ?? (cloud.cloudSyncEnabled ? 'Profile synchronized to Supabase.' : 'Profile saved locally. Enable Cloud Sync to upload it.'))
+    setAuthBusy(false)
+  }
   const authenticate = async () => {
     setAuthBusy(true)
     setAuthMessage('')
@@ -606,7 +916,7 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
       setAuthBusy(false)
     }
   }
-  const clear = () => { if (confirm('Clear locally stored FrostGuard data?')) { const theme = prefs.theme; localStorage.clear(); setPrefs({ ...defaultPrefs, theme }); window.location.href = '/app' } }
+  const clear = () => { if (confirm('Clear locally stored FrostGuard data for this guest/account? Cloud records are not deleted.')) { const theme = prefs.theme; cloud.updateCloudSyncConsent(false); clearCurrentStorageScope(); setPrefs({ ...defaultPrefs, theme }); window.location.href = '/app' } }
   const cloudStatusLabel = cloud.user && !cloud.cloudSyncEnabled ? 'Cloud Sync off'
     : cloud.status === 'local' ? 'Guest Mode'
     : cloud.status === 'connecting' ? 'Connecting'
@@ -636,7 +946,6 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
         </label>
         <label>Email address<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
         {(authMode === 'signin' || authMode === 'signup') && <label>Password<input type="password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>}
-        <label className="checkbox"><input type="checkbox" checked={cloud.cloudSyncEnabled} onChange={e => cloud.updateCloudSyncConsent(e.target.checked)} /><span>Enable Cloud Sync and upload my existing guest data to this account.</span></label>
         <button className="primary-btn" disabled={authBusy || !email.trim() || ((authMode === 'signin' || authMode === 'signup') && !password)} onClick={() => void authenticate()}>
           {authBusy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : authMode === 'signin' ? 'Sign in' : authMode === 'reset' ? 'Send recovery link' : 'Email me a sign-in link'}
         </button>
@@ -652,13 +961,15 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
       </div>}
       {cloud.user && <>
         <p className="small-note">{cloud.user.email}</p>
+        <label>Display name<input value={profileDraft} onChange={event => setProfileDraft(event.target.value)} maxLength={80} placeholder="Optional display name" /></label>
+        <button className="secondary-btn" onClick={() => void saveProfile()} disabled={authBusy}>Save profile</button>
         <label className="checkbox"><input type="checkbox" checked={cloud.cloudSyncEnabled} onChange={e => cloud.updateCloudSyncConsent(e.target.checked)} /><span>Enable Cloud Sync for this account. Turning it on uploads locally saved app data.</span></label>
         <div className="cloud-actions">
           <button className="secondary-btn" onClick={() => void cloud.syncNow()} disabled={!cloud.cloudSyncEnabled}>Sync now</button>
           <button className="secondary-btn" onClick={() => void cloud.syncNow()} disabled={!cloud.cloudSyncEnabled || cloud.status === 'syncing'}>Retry connection</button>
           <button className="secondary-btn" onClick={async () => { const error = await cloud.signOut(); setAuthMessage(error ?? 'Signed out. Local guest mode remains available.') }}>Sign out</button>
         </div>
-        <button className="danger-outline" onClick={async () => { if (confirm('Delete all private cloud data for this account?')) setAuthMessage((await cloud.deleteCloudData()) ?? 'Cloud data deleted.') }}>Delete my cloud data</button>
+        <button className="danger-outline" onClick={async () => { if (confirm('Delete all private cloud data for this account?')) setAuthMessage((await cloud.deleteCloudData()) ?? 'Cloud data deleted. Cloud Sync is now off to prevent automatic re-upload.') }}>Delete my cloud data</button>
       </>}
       {authMessage && <p className="map-message" role="status">{authMessage}</p>}
       <p className="small-note">No precise GPS coordinates are uploaded. Existing local data is only uploaded after explicit consent.</p>
@@ -666,6 +977,11 @@ function SettingsPage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: Dispatch<Se
     <article className="card"><h3>Application</h3><dl><div><dt>Version</dt><dd>1.0.0</dd></div><div><dt>Language</dt><dd>English</dd></div><div><dt>AI status</dt><dd>Rules-based fallback available</dd></div></dl><p className="small-note">Weather: Open-Meteo · Map: OpenStreetMap · Gemini: optional server-side integration</p></article></div></div>
 }
 
+function ScopedAppShell() {
+  const cloud = useSupabaseSync()
+  return <AppShell key={cloud.user?.id ?? 'guest'} />
+}
+
 export default function App() {
-  return <BrowserRouter><Routes><Route path="/" element={<Landing />} /><Route path="/app/*" element={<AppShell />} /></Routes></BrowserRouter>
+  return <BrowserRouter><Routes><Route path="/" element={<Landing />} /><Route path="/app/*" element={<ScopedAppShell />} /></Routes></BrowserRouter>
 }

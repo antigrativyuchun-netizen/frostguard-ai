@@ -9,8 +9,11 @@ export type SyncContextValue = {
   status: CloudStatus
   realtimeConnected: boolean
   cloudSyncEnabled: boolean
+  cloudDataReady: boolean
   lastSyncedAt: number | null
+  profileName: string
   updateCloudSyncConsent: (enabled: boolean) => void
+  updateProfile: (displayName: string) => Promise<string | null>
   signIn: (email: string) => Promise<string | null>
   signInWithPassword: (email: string, password: string) => Promise<string | null>
   signUp: (email: string, password: string) => Promise<string | null>

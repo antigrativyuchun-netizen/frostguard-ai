@@ -9,7 +9,8 @@ import { reverseGeocode } from '../services/geocoding.service'
 
 export function LocationProvider({ children }: { children: ReactNode }) {
   const saved = loadJson<{ city: City; source: LocationSource } | null>(KEYS.location, null)
-  const [activeCity, setActiveCity] = useState<City>(saved?.city ?? DEFAULT_CITY)
+  const initialCity = saved?.city ?? DEFAULT_CITY
+  const [activeCity, setActiveCity] = useState<City>(initialCity)
   const [source, setSource] = useState<LocationSource>(saved?.source ?? 'default')
   const [devicePosition, setDevicePosition] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null)
   const [permission, setPermission] = useState<LocationPermission>('unknown')
@@ -17,41 +18,72 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const [lastLocationUpdate, setLastLocationUpdate] = useState<number | null>(null)
   const [weather, setWeather] = useState<WeatherData | null>(() => {
-    const cached = getCachedWeather()
-    return cached?.city.name === saved?.city.name ? cached : null
+    return getCachedWeather(initialCity)
   })
-  const [weatherStatus, setWeatherStatus] = useState<'live' | 'updating' | 'cached' | 'offline' | 'unavailable'>('updating')
-  const weatherController = useRef<AbortController | null>(null)
-  const weatherCityKey = useRef('')
+  const [weatherStatus, setWeatherStatus] = useState<'live' | 'updating' | 'cached' | 'offline' | 'unavailable'>(weather ? 'cached' : 'updating')
+  const [lastWeatherCheckedAt, setLastWeatherCheckedAt] = useState<number | null>(() => weather?.fetchedAt ?? null)
+  const [nextWeatherRefreshAt, setNextWeatherRefreshAt] = useState<number | null>(() => weather?.fetchedAt ? weather.fetchedAt + 60_000 : null)
+  const weatherRef = useRef(weather)
+  const weatherRequest = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | null>(null)
+  const weatherFailures = useRef(new Map<string, number>())
+  const weatherRetryAfter = useRef(new Map<string, number>())
   const locationRevision = useRef(0)
   const geolocationRequest = useRef(0)
 
-  const refreshWeather = useCallback(async () => {
-    weatherController.current?.abort()
-    const controller = new AbortController()
-    weatherController.current = controller
+  const refreshWeather = useCallback(async (force = false) => {
     const key = `${activeCity.latitude.toFixed(4)}:${activeCity.longitude.toFixed(4)}`
-    if (weatherCityKey.current !== key) setWeatherStatus('updating')
-    const timeout = window.setTimeout(() => controller.abort(), 12000)
-    try {
-      const result = await fetchWeather(activeCity, controller.signal)
-      if (weatherController.current !== controller) return
-      setWeather(result)
-      setWeatherStatus('live')
-      weatherCityKey.current = key
-    } catch {
-      if (weatherController.current !== controller) return
-      const cached = getCachedWeather()
-      if (cached && Math.abs(cached.city.latitude - activeCity.latitude) < 0.5 && Math.abs(cached.city.longitude - activeCity.longitude) < 0.5) {
-        setWeather({ ...cached, cached: true })
-        setWeatherStatus('cached')
-      } else {
-        setWeather(null)
-        setWeatherStatus(navigator.onLine ? 'unavailable' : 'offline')
-      }
-    } finally {
-      window.clearTimeout(timeout)
+    const currentRequest = weatherRequest.current
+    if (currentRequest?.key === key) return currentRequest.promise
+    if (currentRequest) currentRequest.controller.abort()
+    const now = Date.now()
+    if (!navigator.onLine) {
+      setWeatherStatus('offline')
+      return
     }
+    if (!force && (weatherRetryAfter.current.get(key) ?? 0) > now) {
+      setNextWeatherRefreshAt(weatherRetryAfter.current.get(key) ?? null)
+      return
+    }
+    const controller = new AbortController()
+    if (!weatherRef.current || `${weatherRef.current.city.latitude.toFixed(4)}:${weatherRef.current.city.longitude.toFixed(4)}` !== key) setWeatherStatus('updating')
+    setLastWeatherCheckedAt(now)
+    const timeout = window.setTimeout(() => controller.abort(), 12000)
+    const request = { key, controller, promise: Promise.resolve() }
+    request.promise = (async () => {
+      try {
+        const result = await fetchWeather(activeCity, controller.signal)
+        if (weatherRequest.current !== request) return
+        weatherRef.current = result
+        setWeather(result)
+        setWeatherStatus('live')
+        weatherFailures.current.delete(key)
+        weatherRetryAfter.current.delete(key)
+        setNextWeatherRefreshAt(Date.now() + 60_000)
+      } catch {
+        if (weatherRequest.current !== request) return
+        if (controller.signal.aborted) return
+        const failureCount = (weatherFailures.current.get(key) ?? 0) + 1
+        const retryAt = Date.now() + Math.min(5 * 60_000, 15_000 * 2 ** (failureCount - 1))
+        weatherFailures.current.set(key, failureCount)
+        weatherRetryAfter.current.set(key, retryAt)
+        setNextWeatherRefreshAt(retryAt)
+        const cached = getCachedWeather(activeCity)
+        if (cached) {
+          weatherRef.current = cached
+          setWeather(cached)
+          setWeatherStatus('cached')
+        } else {
+          weatherRef.current = null
+          setWeather(null)
+          setWeatherStatus(navigator.onLine ? 'unavailable' : 'offline')
+        }
+      } finally {
+        window.clearTimeout(timeout)
+        if (weatherRequest.current === request) weatherRequest.current = null
+      }
+    })()
+    weatherRequest.current = request
+    return request.promise
   }, [activeCity])
 
   const selectCity = useCallback((city: City, nextSource: 'city' | 'map' | 'saved' = 'city') => {
@@ -126,11 +158,11 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshWeather()
-    }, 12 * 60 * 1000)
-    const online = () => void refreshWeather()
+      if (document.visibilityState === 'visible' && navigator.onLine) void refreshWeather()
+    }, 60_000)
+    const online = () => void refreshWeather(true)
     const visibility = () => {
-      if (document.visibilityState === 'visible') void refreshWeather()
+      if (document.visibilityState === 'visible' && navigator.onLine) void refreshWeather()
     }
     window.addEventListener('online', online)
     document.addEventListener('visibilitychange', visibility)
@@ -138,7 +170,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       window.clearInterval(interval)
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', visibility)
-      weatherController.current?.abort()
+      weatherRequest.current?.controller.abort()
     }
   }, [refreshWeather])
 
@@ -174,6 +206,8 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       lastUpdated: lastLocationUpdate,
       weather,
       weatherStatus,
+      lastWeatherCheckedAt,
+      nextWeatherRefreshAt,
       selectCity,
       useMyLocation: requestLocation,
       refreshWeather,

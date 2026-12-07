@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#07111F" />
+    <meta name="theme-color" content="#f4f8fc" />
     <meta name="description" content="FrostGuard AI helps people understand winter risks, prepare practical plans, and access educational safety guidance." />
     <meta property="og:title" content="FrostGuard AI — Stay warm. Stay aware. Stay safe." />
     <meta property="og:description" content="Winter weather intelligence and practical emergency preparedness." />
@@ -13,6 +13,20 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>FrostGuard AI — Winter Safety Intelligence</title>
+    <script>
+      try {
+        const preferences = JSON.parse(localStorage.getItem('frostguard.preferences.v1') || '{}');
+        const savedTheme = preferences.theme;
+        const theme = ['light', 'dark'].includes(savedTheme)
+          ? savedTheme
+          : savedTheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+        document.documentElement.dataset.theme = theme;
+      } catch {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

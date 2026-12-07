@@ -25,9 +25,28 @@ export interface WeatherData {
   precipitation: number | null
   snowfall: number | null
   code: number
-  hourly: { time: string; temperature: number | null; apparent: number | null; precipProbability: number | null; snowfall: number | null; wind: number | null; code: number }[]
+  hourly: {
+    time: string
+    temperature: number | null
+    apparent: number | null
+    precipProbability: number | null
+    precipitation?: number | null
+    snowfall: number | null
+    wind: number | null
+    windDirection?: number | null
+    gust?: number | null
+    uvIndex?: number | null
+    visibility?: number | null
+    isDay?: number | null
+    code: number
+  }[]
   daily: { date: string; max: number | null; min: number | null; code: number; precip: number | null; precipProbability: number | null; snowfall: number | null; wind: number | null; sunrise: string | null; sunset: string | null }[]
   fetchedAt: number
+  dataTimestamp?: string | null
+  timezoneOffsetSeconds?: number
+  pressure?: number | null
+  visibility?: number | null
+  uvIndex?: number | null
   cached: boolean
   demo: boolean
 }
