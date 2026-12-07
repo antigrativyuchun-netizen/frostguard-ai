@@ -64,7 +64,9 @@ Import the GitHub repository in Vercel, add server-side Gemini environment varia
 Educational use only. Not an official warning or emergency service.
 
 ## Release status
-The project is ready for local and Vercel review, but no public GitHub repository or Vercel deployment is created until explicitly approved.
+The public GitHub repository is: https://github.com/antigrativyuchun-netizen/frostguard-ai
+
+The source push is currently blocked because the active OAuth token lacks the `workflow` scope. No Vercel deployment has been created.
 
 Public release plan:
 1. Create GitHub repository `frostguard-ai` as public with the current active GitHub account.
