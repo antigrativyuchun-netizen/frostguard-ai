@@ -21,6 +21,8 @@
 ## Remaining external limitations
 - Gemini credentials and distributed abuse protection are not configured, so live AI remains disabled.
 - Overpass and Open-Meteo availability depends on public provider capacity and network access.
+- Live facility results could not be verified because public Overpass endpoints returned capacity/runtime failures from this environment.
+- Supabase database-password-only RLS lint and multi-account Realtime browser testing remain pending because no database password or test accounts were available.
 - OSM facility names and operations may be incomplete or outdated.
 - Street and winter-road safety are not verified.
 
@@ -35,6 +37,8 @@
 - No service-role key or database password is present in frontend or Git files.
 
 ## Release verification
+- Supabase migration `20261207180000_frostguard_core.sql` was applied remotely and its migration history was verified.
+- Vercel Production public Supabase URL and publishable-key variables were configured.
 - GitHub repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
 - Production URL: https://frostguard-ai.vercel.app
 - GitHub Actions: the first validated remote CI run passed.

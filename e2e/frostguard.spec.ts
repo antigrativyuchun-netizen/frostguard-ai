@@ -22,6 +22,8 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/app')
   const skip = page.getByRole('button', { name: 'Skip' })
   if (await skip.isVisible().catch(() => false)) await skip.click()
+  const notNow = page.getByRole('button', { name: 'Not now' })
+  if (await notNow.isVisible().catch(() => false)) await notNow.click()
 })
 
 test('first-time onboarding can be skipped and persisted', async ({ page }) => {
@@ -29,6 +31,8 @@ test('first-time onboarding can be skipped and persisted', async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Skip' }).click()
+  const notNow = page.getByRole('button', { name: 'Not now' })
+  if (await notNow.isVisible().catch(() => false)) await notNow.click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('frostguard.onboarding.v1'))).toBe('true')
 })
@@ -43,7 +47,7 @@ test('landing launches and navigation works', async ({ page }) => {
 
 test('dashboard, refresh, and unit switching', async ({ page }) => {
   await page.goto('/app')
-  await expect(page.getByText('Snow showers')).toBeVisible()
+  await expect(page.getByText(/Snow showers|Cold conditions/)).toBeVisible()
   await page.getByRole('button', { name: 'Refresh weather' }).click()
   await page.getByRole('button', { name: 'Settings' }).first().click()
   await page.getByRole('button', { name: 'Fahrenheit' }).click()

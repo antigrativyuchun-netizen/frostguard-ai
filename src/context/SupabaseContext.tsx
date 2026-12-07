@@ -177,6 +177,15 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
     }
   }, [user, syncNow])
 
+  useEffect(() => {
+    if (!user || loadJson<boolean>(KEYS.cloudSyncConsent, false) !== true) return
+    void syncNow()
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void syncNow()
+    }, 15_000)
+    return () => window.clearInterval(interval)
+  }, [user, syncNow])
+
   const signIn = useCallback(async (email: string) => {
     if (!supabase) return 'Supabase is not configured.'
     const { error } = await supabase.auth.signInWithOtp({

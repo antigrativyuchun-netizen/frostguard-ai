@@ -8,6 +8,9 @@ export const KEYS = {
   lastSync: 'frostguard.last-sync.v1',
   cloudSyncConsent: 'frostguard.cloud-sync-consent.v1',
   onboarding: 'frostguard.onboarding.v1',
+  locationPrompt: 'frostguard.location-prompt.v1',
+  location: 'frostguard.location.v1',
+  locationConsent: 'frostguard.location-consent.v1',
 }
 export function loadJson<T>(key: string, fallback: T): T {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback } catch { return fallback }

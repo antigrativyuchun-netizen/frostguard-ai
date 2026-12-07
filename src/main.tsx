@@ -4,10 +4,11 @@ import './index.css'
 import App from './App.tsx'
 import 'leaflet/dist/leaflet.css'
 import { SupabaseProvider } from './context/SupabaseContext'
+import { LocationProvider } from './context/LocationContext'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <SupabaseProvider><App /></SupabaseProvider>
+    <LocationProvider><SupabaseProvider><App /></SupabaseProvider></LocationProvider>
   </StrictMode>,
 )
 

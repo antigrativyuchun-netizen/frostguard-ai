@@ -1,17 +1,18 @@
-import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { lazy, Suspense, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  AlertTriangle, Bell, BookOpen, Check, ChevronRight, CloudSnow, Compass,
-  HeartPulse, Home, Info, Map, Menu, MessageCircle, Moon, Settings, Shield,
+  AlertTriangle, Bell, BookOpen, Check, ChevronRight, CloudSnow, CloudRain, CloudSun, Compass,
+  HeartPulse, Home, Info, LocateFixed, Map, Menu, MessageCircle, Moon, Settings, Shield,
   Sun, ThermometerSnowflake, X, ClipboardList, RefreshCw,
 } from 'lucide-react'
 import type { City, Theme, Unit, WeatherData } from './types'
-import { DEFAULT_CITY, fetchWeather, getCachedWeather, searchCities } from './services/weather.service'
+import { DEFAULT_CITY, searchCities } from './services/weather.service'
 import { assessWinterRisk } from './utils/risk-engine'
 import { KEYS, loadJson, saveJson } from './utils/storage'
 import { askAssistant, getAssistantStatus, type ChatMessage } from './services/assistant.service'
 import { useSupabaseSync } from './hooks/useSupabaseSync'
+import { useLocationContext } from './hooks/useLocation'
 import './App.css'
 
 const SafetyMap = lazy(() => import('./pages/SafetyMap'))
@@ -38,20 +39,20 @@ function Logo({ compact = false }: { compact?: boolean }) {
 
 function AppShell() {
   const [prefs, setPrefs] = usePrefs()
+  const locationContext = useLocationContext()
+  const { activeCity, weather, weatherStatus, selectCity: selectGlobalCity, useMyLocation: requestLocation, refreshWeather } = locationContext
   const [mobileMenu, setMobileMenu] = useState(false)
   const [cityQuery, setCityQuery] = useState('')
   const [cityResults, setCityResults] = useState<City[]>([])
-  const [weather, setWeather] = useState<WeatherData | null>(() => getCachedWeather())
-  const [loadingWeather, setLoadingWeather] = useState(true)
-  const [refreshKey, setRefreshKey] = useState(0)
   const [showOnboarding, setShowOnboarding] = useState(() => loadJson<boolean>(KEYS.onboarding, false) !== true)
+  const [showLocationPrompt, setShowLocationPrompt] = useState(() => loadJson<boolean>(KEYS.locationPrompt, false) !== true)
   const [onboardingStep, setOnboardingStep] = useState(0)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notificationsRead, setNotificationsRead] = useState(false)
   const [notificationsCleared, setNotificationsCleared] = useState(false)
-  const weatherController = useRef<AbortController | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
+  const loadingWeather = weatherStatus === 'updating'
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -65,19 +66,10 @@ function AppShell() {
   }, [showOnboarding])
 
   useEffect(() => {
-    let active = true
-    weatherController.current?.abort()
-    const controller = new AbortController()
-    weatherController.current = controller
-    const timeout = window.setTimeout(() => controller.abort(), 12_000)
-    fetchWeather(prefs.city, controller.signal).then(w => { if (active) setWeather(w) }).catch(() => {
-      if (!active) return
-      setWeather(current => current?.city.name === prefs.city.name
-        ? current
-        : demoWeather(prefs.city))
-    }).finally(() => { if (active) setLoadingWeather(false); window.clearTimeout(timeout) })
-    return () => { active = false; controller.abort(); window.clearTimeout(timeout) }
-  }, [prefs.city, refreshKey])
+    setPrefs(current => current.city.latitude === activeCity.latitude && current.city.longitude === activeCity.longitude
+      ? current
+      : { ...current, city: activeCity })
+  }, [activeCity, setPrefs])
 
   useEffect(() => {
     if (!cityQuery.trim()) return
@@ -89,9 +81,7 @@ function AppShell() {
   }, [cityQuery])
 
   const selectCity = (city: City) => {
-    const cached = getCachedWeather()
-    setWeather(cached?.city.name === city.name ? cached : null)
-    setPrefs(p => ({ ...p, city }))
+    selectGlobalCity(city, 'city')
     setCityQuery('')
     setCityResults([])
   }
@@ -119,6 +109,20 @@ function AppShell() {
         ][onboardingStep]}</p></div>
         <div className="onboarding-actions"><button className="text-link" onClick={() => { saveJson(KEYS.onboarding, true); setShowOnboarding(false) }}>Skip</button>{onboardingStep < 2 ? <button className="primary-btn" onClick={() => setOnboardingStep(step => step + 1)}>Next <ChevronRight /></button> : <button className="primary-btn" onClick={() => { saveJson(KEYS.onboarding, true); setShowOnboarding(false); navigate('/app/plan') }}>Build my plan <ChevronRight /></button>}</div>
       </div></div>}
+      {showLocationPrompt && !showOnboarding && <div className="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="location-prompt-title"><div className="onboarding-modal location-prompt">
+        <div className="onboarding-step">
+          <Logo />
+          <p className="eyebrow">LOCATION & WEATHER</p>
+          <h2 id="location-prompt-title">Get weather and winter safety information for your current location.</h2>
+          <p>We will use precise coordinates only to update weather, winter risk, and the map. Open-Meteo receives your coordinates for weather, while the optional reverse-geocoding provider identifies a locality. Coordinates are not permanently stored in Supabase.</p>
+        </div>
+        {locationContext.error && <p className="map-message" role="status">{locationContext.error}</p>}
+        <div className="location-prompt-actions">
+          <button className="primary-btn" onClick={() => { saveJson(KEYS.locationPrompt, true); setShowLocationPrompt(false); requestLocation() }}><LocateFixed /> Use my location</button>
+          <button className="secondary-btn" onClick={() => { saveJson(KEYS.locationPrompt, true); setShowLocationPrompt(false); document.querySelector<HTMLInputElement>('.city-search input')?.focus() }}>Choose a city manually</button>
+          <button className="text-link" onClick={() => { saveJson(KEYS.locationPrompt, true); setShowLocationPrompt(false) }}>Not now</button>
+        </div>
+      </div></div>}
       <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
         <div className="sidebar-head"><Logo /><button className="icon-btn close-mobile" onClick={() => setMobileMenu(false)}><X /></button></div>
         <nav>
@@ -139,7 +143,7 @@ function AppShell() {
               {cityResults.map(city => <button key={`${city.name}-${city.latitude}`} onClick={() => selectCity(city)}><strong>{city.name}</strong><span>{city.admin1 ? `${city.admin1}, ` : ''}{city.country}</span></button>)}
             </div>}
           </div>
-          <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{weather?.city.name ?? prefs.city.name}</button>
+          <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{activeCity.name}</button>
           <div className="top-actions">
             <button className="icon-btn notification-button" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell />{!notificationsRead && !notificationsCleared && <span className="notification-dot" />}</button>
             <button className="icon-btn" title="Theme" onClick={() => setPrefs(p => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}>{prefs.theme === 'dark' ? <Sun /> : <Moon />}</button>
@@ -151,11 +155,11 @@ function AppShell() {
           <AnimatePresence mode="wait">
             <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
               <Routes>
-                <Route path="" element={<Dashboard weather={weather} loading={loadingWeather} unit={unit} convert={conversion} onRefresh={() => setRefreshKey(v => v + 1)} />} />
+                <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} unit={unit} convert={conversion} onRefresh={() => void refreshWeather()} />} />
                 <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} unit={unit} convert={conversion} />} />
                 <Route path="checklist" element={<ChecklistPage />} />
                 <Route path="plan" element={<PlanPage weather={weather} />} />
-                <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={weather?.city ?? prefs.city} onCityChange={city => setPrefs(current => ({ ...current, city }))} /></Suspense>} />
+                <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={activeCity} onCityChange={selectGlobalCity} /></Suspense>} />
                 <Route path="assistant" element={<AssistantPage />} />
                 <Route path="sos" element={<SOSPage weather={weather} />} />
                 <Route path="community" element={<CommunityPage />} />
@@ -173,12 +177,6 @@ function AppShell() {
   )
 }
 
-function demoWeather(city: City): WeatherData {
-  const hourly = Array.from({ length: 24 }, (_, i) => ({ time: new Date(Date.now() + i * 3600000).toISOString(), temperature: -4 + Math.sin(i / 3) * 3 }))
-  const daily = Array.from({ length: 7 }, (_, i) => ({ date: new Date(Date.now() + i * 86400000).toISOString().slice(0, 10), max: -1 - i % 3, min: -8 - i % 4, code: i === 2 ? 71 : 3, precip: i === 2 ? 4 : .2 }))
-  return { city, temperature: -3, apparent: -8, humidity: 78, wind: 18, gust: 28, precipitation: .4, snowfall: 1.2, code: 71, hourly, daily, fetchedAt: Date.now(), cached: false, demo: true }
-}
-
 function PageLoading() { return <div className="page-loading"><span /><span /><span /></div> }
 
 function WeatherStatus({ weather }: { weather: WeatherData | null }) {
@@ -186,7 +184,7 @@ function WeatherStatus({ weather }: { weather: WeatherData | null }) {
   return <div className="weather-status">{weather.demo ? <span className="demo-badge">DEMO DATA</span> : weather.cached ? <span className="demo-badge muted">CACHED</span> : <span className="live-badge">LIVE</span>}<span>Updated {new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
 }
 
-function Dashboard({ weather, loading, unit, convert, onRefresh }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
+function Dashboard({ weather, city, loading, unit, convert, onRefresh }: { weather: WeatherData | null; city: City; loading: boolean; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void }) {
   const navigate = useNavigate()
   const checklist = loadJson<Array<{ done?: boolean }>>(KEYS.checklist, [])
   const completed = checklist.filter(item => item.done).length
@@ -200,7 +198,7 @@ function Dashboard({ weather, loading, unit, convert, onRefresh }: { weather: We
     {loading && <div className="loading-banner">Loading live weather…</div>}
     <section className="weather-grid">
       <article className="card hero-weather">
-        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? 'Tashkent'}</h3></div><CloudSnow /></div>
+        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city.name}</h3></div><CloudSnow /></div>
         <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{(weather?.code ?? 0) >= 71 ? 'Snow showers' : 'Cold conditions'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
         <div className="weather-metrics">
           <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div><div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
@@ -249,13 +247,30 @@ function Landing() {
   </div>
 }
 
-function WeatherPage({ weather, loading, convert }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string }) {
+function WeatherPage({ weather, loading, unit, convert }: { weather: WeatherData | null; loading: boolean; unit: string; convert: (n: number | null) => number | string }) {
   const risk = assessWinterRisk(weather ?? {})
   const windData = weather?.hourly.slice(0, 12).map(h => ({ time: new Date(h.time).getHours() + ':00', value: Number(h.temperature ?? 0) })) ?? []
+  const weatherCondition = (code: number) => code === 0 ? 'Clear' : code <= 3 ? 'Partly cloudy' : code <= 48 ? 'Fog' : code <= 67 ? 'Rain' : code <= 77 ? 'Snow' : code <= 82 ? 'Rain showers' : code <= 86 ? 'Snow showers' : 'Thunderstorms'
+  const ConditionIcon = weather?.code == null ? CloudSun : weather.code === 0 ? Sun : weather.code <= 3 ? CloudSun : weather.code <= 67 ? CloudRain : weather.code <= 86 ? CloudSnow : CloudRain
   return <div><div className="page-heading"><div><p className="eyebrow">WEATHER INTELLIGENCE</p><h1>Local winter conditions</h1></div><WeatherStatus weather={weather} /></div>
     {loading && <div className="loading-banner">Loading live weather…</div>}
-    <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>7-DAY OUTLOOK</span><h3>{weather?.city.name}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => <div key={day.date}><b>{new Date(day.date + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</b><CloudSnow /><strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span></div>)}</div></article>
+    <article className="card current-weather-details">
+      <div className="card-head"><div><span>CURRENT CONDITIONS</span><h3>{weather?.city.name ?? 'Location unavailable'}</h3></div><ConditionIcon /></div>
+      <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherCondition(weather.code) : 'Unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
+      <div className="weather-metrics">
+        <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div>
+        <div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
+        <div><span>Gusts</span><b>{weather?.gust ?? '--'} km/h</b></div>
+        <div><span>Rain</span><b>{weather?.rain ?? '--'} mm</b></div>
+        <div><span>Snowfall</span><b>{weather?.snowfall ?? '--'} cm</b></div>
+        <div><span>Precipitation</span><b>{weather?.precipitation ?? '--'} mm</b></div>
+        <div><span>Precipitation probability</span><b>{weather?.hourly[0]?.precipProbability ?? '--'}%</b></div>
+      </div>
+      {weather && <p className="small-note">Timezone: {weather.city.timezone ?? 'Auto-detected'} · Updated {new Date(weather.fetchedAt).toLocaleString()} · Sunrise {weather.sunrise ? new Date(weather.sunrise).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--'} · Sunset {weather.sunset ? new Date(weather.sunset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--'}</p>}
+    </article>
+    <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>7-DAY OUTLOOK</span><h3>{weather?.city.name}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => <div key={day.date}><b>{new Date(day.date + 'T12:00').toLocaleDateString([], { weekday: 'short' })}</b>{day.code === 0 ? <Sun /> : day.code <= 67 ? <CloudRain /> : day.code <= 86 ? <CloudSnow /> : <CloudRain />}<strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span></div>)}</div></article>
       <article className="card"><div className="card-head"><div><span>RISK ASSESSMENT</span><h3>{risk.level} risk</h3></div><Shield /></div><p className="risk-notice">Educational estimate only—not an official emergency warning.</p><ul className="factor-list">{risk.factors.map(f => <li key={f}><Info />{f}</li>)}</ul><h4>Suggested actions</h4><ul>{risk.actions.map(a => <li key={a}><Check />{a}</li>)}</ul><a className="official-link" href="https://www.weather.gov/" target="_blank" rel="noreferrer">Official weather & emergency information <ChevronRight /></a></article></div>
+    <article className="card hourly-forecast-card"><div className="card-head"><div><span>NEXT 24 HOURS</span><h3>Hourly forecast</h3></div></div><div className="forecast-row hourly-row">{weather?.hourly.slice(0,24).map(hour => { const Icon = hour.code === 0 ? Sun : hour.code <= 67 ? CloudRain : hour.code <= 86 ? CloudSnow : CloudRain; return <div key={hour.time}><b>{new Date(hour.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</b><Icon /><strong>{convert(hour.temperature)}°</strong><span>{hour.precipProbability ?? '--'}% rain/snow</span></div> })}</div></article>
     <article className="card wide-chart"><div className="card-head"><div><span>TEMPERATURE TREND</span><h3>Next 12 hours</h3></div></div><Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={windData} dataKey="value" tall color="#8B5CF6" /></Suspense></article>
   </div>
 }
@@ -304,7 +319,7 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
       activity,
       items,
       createdAt: new Date().toISOString(),
-      city: weather?.city.name ?? 'Tashkent',
+      city: weather?.city.name ?? 'Location unavailable',
       weatherTimestamp: weather?.fetchedAt ? new Date(weather.fetchedAt).toISOString() : null,
       riskLevel: risk.level,
     }
@@ -313,7 +328,7 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
   }
   const exportPlan = () => {
     const risk = assessWinterRisk(weather ?? {})
-    const text = `FrostGuard Winter Preparedness Plan\nGenerated: ${new Date().toLocaleString()}\nCity: ${weather?.city.name ?? 'Tashkent'}\nWeather timestamp: ${weather?.fetchedAt ? new Date(weather.fetchedAt).toLocaleString() : 'Unavailable'}\nActivity: ${activity}\nEducational risk: ${risk.level}\nWeather factors: ${risk.factors.join('; ')}\n\n${items.map(item => `${item.done ? '[x]' : '[ ]'} ${item.title} — ${item.detail}`).join('\n')}\n\nEducational guidance only. Completing this plan does not guarantee safety.`
+    const text = `FrostGuard Winter Preparedness Plan\nGenerated: ${new Date().toLocaleString()}\nCity: ${weather?.city.name ?? 'Location unavailable'}\nWeather timestamp: ${weather?.fetchedAt ? new Date(weather.fetchedAt).toLocaleString() : 'Unavailable'}\nActivity: ${activity}\nEducational risk: ${risk.level}\nWeather factors: ${risk.factors.join('; ')}\n\n${items.map(item => `${item.done ? '[x]' : '[ ]'} ${item.title} — ${item.detail}`).join('\n')}\n\nEducational guidance only. Completing this plan does not guarantee safety.`
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
     const link = document.createElement('a')
     link.href = url
@@ -337,7 +352,7 @@ function PlanPage({ weather }: { weather: WeatherData | null }) {
         <article className="card plan-output">
           <div className="card-head"><div><span>YOUR PLAN</span><h3>{activity}</h3></div><span className="progress-number">{progress}%</span></div>
           {items.length === 0 ? <div className="chat-empty"><ClipboardList /><h3>No plan generated yet</h3><p>Choose an activity and generate an educational checklist.</p></div> : <>
-            <div className="plan-meta"><div><span>Location</span><b>{weather?.city.name ?? 'Tashkent'}</b></div><div><span>Weather updated</span><b>{weather?.fetchedAt ? new Date(weather.fetchedAt).toLocaleString() : 'Unavailable'}</b></div><div><span>Educational risk</span><b>{assessWinterRisk(weather ?? {}).level}</b></div></div>
+            <div className="plan-meta"><div><span>Location</span><b>{weather?.city.name ?? 'Location unavailable'}</b></div><div><span>Weather updated</span><b>{weather?.fetchedAt ? new Date(weather.fetchedAt).toLocaleString() : 'Unavailable'}</b></div><div><span>Educational risk</span><b>{assessWinterRisk(weather ?? {}).level}</b></div></div>
             <div className="progress"><span style={{ width: `${progress}%` }} /></div>
             {items.map(item => <label className={`plan-item ${item.done ? 'done' : ''}`} key={item.id}><input type="checkbox" checked={item.done} onChange={e => setItems(current => current.map(entry => entry.id === item.id ? { ...entry, done: e.target.checked } : entry))} /><span><b>{item.title}</b><small>{item.detail}</small></span></label>)}
             <div className="plan-actions"><button className="secondary-btn" onClick={save}>Save plan</button><button className="secondary-btn" onClick={exportPlan}>Export plan</button></div>

@@ -6,6 +6,8 @@ FrostGuard AI is a responsive winter emergency preparedness application for the 
 
 ## Features
 - Open-Meteo weather and geocoding with cached fallback
+- Global GPS, manual-city, and applied-map location synchronization
+- Current, hourly, and seven-day weather with timezone and refresh status
 - Transparent educational winter risk estimate
 - Persistent safety checklist
 - Consent-based Leaflet/OpenStreetMap view

@@ -2,8 +2,8 @@
 
 The SQL migration in `migrations/` creates private, RLS-protected tables for profiles, preferences, checklist items, plans, plan items, notifications, SOS simulations, and fictional community incidents.
 
-## Authentication required
-The existing project reference and remote schema have not been inspected because the Supabase CLI access token is not available in this shell.
+## Authentication and migration status
+The migration `20261207180000_frostguard_core.sql` was applied to the linked FrostGuard Supabase project and verified in remote migration history.
 
 Do not apply migrations until:
 1. Run `npx supabase login` in an interactive terminal.

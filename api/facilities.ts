@@ -20,38 +20,52 @@ export default async function handler(req: any, res: any) {
   const cached = cache.get(key)
   if (cached && cached.expires > Date.now()) return res.status(200).json(cached.value)
 
-  const filters = categories.map(category => {
-    if (category === 'fire_station') return 'node["amenity"="fire_station"]'
-    if (category === 'police') return 'node["amenity"="police"]'
-    return `node["amenity"="${category}"]`
-  }).join(';')
-  const overpassQuery = `[out:json][timeout:18];(${filters}(around:${Math.round(radiusKm * 1000)},${latitude},${longitude}););out center tags;`
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 18_000)
+  const filters = categories.map(category => `nwr["amenity"="${category === 'fire_station' ? 'fire_station' : category === 'police' ? 'police' : category}"]`).join(';')
+  const overpassQuery = `[out:json][timeout:12];(${filters}(around:${Math.round(radiusKm * 1000)},${latitude},${longitude}););out center tags;`
+  const providers = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ]
   try {
-    const response = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-        'Accept': 'application/json',
-        'User-Agent': 'FrostGuardAI/1.0 (winter safety prototype)',
-      },
-      body: `data=${encodeURIComponent(overpassQuery)}`,
-      signal: controller.signal,
-    })
-    if (!response.ok) {
-      if (response.status === 429) return res.status(503).json({ error: 'The public facility provider is temporarily rate-limited.' })
-      if (response.status === 504 || response.status === 502) return res.status(503).json({ error: 'The public facility provider timed out.' })
-      return res.status(503).json({ error: 'The public facility provider is unavailable.' })
+    let lastFailure = 'The public facility provider timed out.'
+    for (const provider of providers) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 12_000)
+        try {
+          const response = await fetch(provider, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              'Accept': 'application/json',
+              'User-Agent': 'FrostGuardAI/1.0 (winter safety preparedness)',
+            },
+            body: `data=${encodeURIComponent(overpassQuery)}`,
+            signal: controller.signal,
+          })
+          if (response.ok) {
+            const data = await response.json()
+            if (!Array.isArray(data?.elements)) {
+              lastFailure = 'The facility provider returned an invalid response.'
+              continue
+            }
+            const value = { elements: data.elements.slice(0, 100) }
+            cache.set(key, { expires: Date.now() + 5 * 60_000, value })
+            return res.status(200).json(value)
+          }
+          if (response.status === 429) lastFailure = 'The public facility provider is temporarily rate-limited.'
+          else if ([502,504].includes(response.status)) lastFailure = 'The public facility provider timed out.'
+          else lastFailure = 'The public facility provider is unavailable.'
+        } catch {
+          lastFailure = 'Facility search timed out or the provider could not be reached.'
+        } finally {
+          clearTimeout(timeout)
+        }
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 400))
+      }
     }
-    const data = await response.json()
-    if (!Array.isArray(data?.elements)) return res.status(502).json({ error: 'The facility provider returned an invalid response.' })
-    const value = { elements: data.elements.slice(0, 100) }
-    cache.set(key, { expires: Date.now() + 5 * 60_000, value })
-    return res.status(200).json(value)
+    return res.status(503).json({ error: lastFailure })
   } catch {
-    return res.status(503).json({ error: 'Facility search timed out or the provider could not be reached.' })
-  } finally {
-    clearTimeout(timeout)
+    return res.status(503).json({ error: 'Facility search could not be completed.' })
   }
 }

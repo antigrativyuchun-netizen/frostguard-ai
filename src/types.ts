@@ -15,11 +15,18 @@ export interface WeatherData {
   humidity: number | null
   wind: number | null
   gust: number | null
+  windDirection: number | null
+  rain: number | null
+  cloudCover: number | null
+  isDay: number | null
+  precipProbability: number | null
+  sunrise: string | null
+  sunset: string | null
   precipitation: number | null
   snowfall: number | null
   code: number
-  hourly: { time: string; temperature: number | null }[]
-  daily: { date: string; max: number | null; min: number | null; code: number; precip: number | null }[]
+  hourly: { time: string; temperature: number | null; apparent: number | null; precipProbability: number | null; snowfall: number | null; wind: number | null; code: number }[]
+  daily: { date: string; max: number | null; min: number | null; code: number; precip: number | null; precipProbability: number | null; snowfall: number | null; wind: number | null; sunrise: string | null; sunset: string | null }[]
   fetchedAt: number
   cached: boolean
   demo: boolean

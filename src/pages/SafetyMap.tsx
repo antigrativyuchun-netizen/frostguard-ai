@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import { AlertCircle, LocateFixed, MapPin, Navigation, Search, Share2, X } from 'lucide-react'
 import type { City } from '../types'
 import { searchCities } from '../services/weather.service'
+import { useLocationContext } from '../hooks/useLocation'
 
 export type FacilityCategory = 'hospital' | 'clinic' | 'pharmacy' | 'fire_station' | 'police'
 export type Facility = {
@@ -53,6 +54,13 @@ function Recenter({ city }: { city: City }) {
   return null
 }
 
+function MapClick({ onSelect }: { onSelect: (latitude: number, longitude: number) => void }) {
+  useMapEvents({
+    click: event => onSelect(event.latlng.lat, event.latlng.lng),
+  })
+  return null
+}
+
 function MapResize({ fullscreen }: { fullscreen: boolean }) {
   const map = useMap()
   useEffect(() => {
@@ -69,7 +77,8 @@ function MapResize({ fullscreen }: { fullscreen: boolean }) {
 }
 
 export default function SafetyMap({ city, onCityChange }: { city: City; onCityChange?: (city: City) => void }) {
-  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null)
+  const locationContext = useLocationContext()
+  const userLocation = locationContext.devicePosition
   const [consentOpen, setConsentOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [message, setMessage] = useState('')
@@ -83,6 +92,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null)
   const [facilityLoading, setFacilityLoading] = useState(false)
   const [facilityError, setFacilityError] = useState('')
+  const [pendingPosition, setPendingPosition] = useState<{ latitude: number; longitude: number } | null>(null)
   const mapRef = useRef<L.Map | null>(null)
   const facilityController = useRef<AbortController | null>(null)
 
@@ -97,6 +107,10 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
   }, [])
+
+  useEffect(() => {
+    if (locationContext.error) setMessage(locationContext.error)
+  }, [locationContext.error])
 
   useEffect(() => {
     if (!query.trim()) return
@@ -115,8 +129,8 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }, [query])
 
   const referencePoint = useMemo<[number, number]>(
-    () => userLocation ? [userLocation.latitude, userLocation.longitude] : [city.latitude, city.longitude],
-    [city, userLocation],
+    () => [city.latitude, city.longitude],
+    [city],
   )
 
   const searchFacilities = async () => {
@@ -155,9 +169,15 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
       if (!response.ok) throw new Error(response.status === 429 ? 'Rate limited by the public facility provider.' : 'Facility provider is unavailable.')
       const data = await response.json()
       const mapped: Facility[] = (Array.isArray(data.elements) ? data.elements : [])
-        .filter((element: any) => Number.isFinite(element.lat) && Number.isFinite(element.lon))
+        .filter((element: any) => {
+          const latitude = Number.isFinite(element.lat) ? element.lat : element.center?.lat
+          const longitude = Number.isFinite(element.lon) ? element.lon : element.center?.lon
+          return Number.isFinite(latitude) && Number.isFinite(longitude)
+        })
         .map((element: any) => {
           const tags = element.tags ?? {}
+          const latitude = Number.isFinite(element.lat) ? element.lat : element.center.lat
+          const longitude = Number.isFinite(element.lon) ? element.lon : element.center.lon
           const category = categories.find(value => {
             if (value === 'fire_station') return tags.amenity === 'fire_station'
             if (value === 'police') return tags.amenity === 'police'
@@ -167,9 +187,9 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
             id: String(element.id),
             name: tags.name || tags['name:en'] || categoryLabels[category],
             category,
-            latitude: element.lat,
-            longitude: element.lon,
-            distanceKm: distanceKm(referencePoint, [element.lat, element.lon]),
+            latitude,
+            longitude,
+            distanceKm: distanceKm(referencePoint, [latitude, longitude]),
             tags,
           }
         })
@@ -190,41 +210,28 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   useEffect(() => () => facilityController.current?.abort(), [])
 
   const grantLocation = () => {
-    if (!navigator.geolocation) {
-      setMessage('Browser geolocation is unavailable.')
-      return
-    }
     setMessage('Requesting location…')
-    navigator.geolocation.getCurrentPosition(
-      position => {
-        setUserLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-        })
-        setConsentOpen(false)
-        setMessage(`GPS location acquired. Accuracy approximately ${Math.round(position.coords.accuracy)} m.`)
-        mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 13)
-      },
-      error => {
-        setConsentOpen(false)
-        setMessage(error.code === 1
-          ? 'Location permission was denied. You can retry or continue with the selected city.'
-          : 'Location is unavailable. You can retry or continue with the selected city.')
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
-    )
+    setConsentOpen(false)
+    locationContext.useMyLocation()
+  }
+
+  const applyMapPosition = async () => {
+    if (!pendingPosition) return
+    await locationContext.selectMapPosition(pendingPosition.latitude, pendingPosition.longitude)
+    setPendingPosition(null)
+    setMessage('Map location applied to weather and all app pages.')
   }
 
   const clearLocation = () => {
-    setUserLocation(null)
+    locationContext.clearDeviceLocation()
+    setPendingPosition(null)
     setFacilities([])
     setSelectedFacility(null)
-    setMessage('Browser location cleared.')
+    setMessage('Browser location and map selection cleared.')
   }
 
   const copyLocation = async () => {
-    const point = userLocation ? [userLocation.latitude, userLocation.longitude] : [city.latitude, city.longitude]
+    const point = [city.latitude, city.longitude]
     const url = `https://www.openstreetmap.org/?mlat=${point[0]}&mlon=${point[1]}#map=13/${point[0]}/${point[1]}`
     try {
       await navigator.clipboard.writeText(url)
@@ -235,7 +242,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }
 
   const shareLocation = async () => {
-    const point = userLocation ? [userLocation.latitude, userLocation.longitude] : [city.latitude, city.longitude]
+    const point = [city.latitude, city.longitude]
     const url = `https://www.openstreetmap.org/?mlat=${point[0]}&mlon=${point[1]}#map=13/${point[0]}/${point[1]}`
     if (navigator.share) {
       try {
@@ -285,7 +292,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
             ))}
           </div>}
         </div>
-        <span className="map-reference"><MapPin /> {userLocation ? 'Your GPS location' : city.name}</span>
+        <span className="map-reference"><MapPin /> {city.name}</span>
       </div>
       <div className="facility-toolbar" aria-label="Facility filters">
         {(['hospital', 'clinic', 'pharmacy', 'fire_station', 'police'] as FacilityCategory[]).map(category => (
@@ -304,7 +311,12 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
             <button className="icon-btn" onClick={() => mapRef.current?.setView(referencePoint, 11)} aria-label="Recenter map"><LocateFixed /></button>
             <button className="icon-btn" onClick={() => setFullscreen(value => !value)} aria-label={fullscreen ? 'Exit full screen' : 'Enter full screen'}>{fullscreen ? <X /> : <MapPin />}</button>
           </div>
-          <MapContainer ref={mapRef} center={[city.latitude, city.longitude]} zoom={11} scrollWheelZoom>
+          <MapContainer
+            ref={mapRef}
+            center={[city.latitude, city.longitude]}
+            zoom={11}
+            scrollWheelZoom
+          >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -315,11 +327,16 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
               }}
             />
             <Recenter city={city} />
+            <MapClick onSelect={(latitude, longitude) => setPendingPosition({ latitude, longitude })} />
             <MapResize fullscreen={fullscreen} />
             <Marker position={[city.latitude, city.longitude]} icon={L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28, 28] })}>
-              <Popup><strong>{city.name}</strong><br />Selected city</Popup>
+              <Popup><strong>{city.name}</strong><br />Selected location{locationContext.weather ? <><br />Weather: {locationContext.weather.temperature ?? '--'}°C · code {locationContext.weather.code}</> : null}</Popup>
             </Marker>
-            {userLocation && <Marker position={[userLocation.latitude, userLocation.longitude]} icon={L.divIcon({ className: 'user-marker', html: '', iconSize: [18, 18] })}><Popup>Your GPS location</Popup></Marker>}
+            {userLocation && <>
+              <Circle center={[userLocation.latitude, userLocation.longitude]} radius={Math.max(userLocation.accuracy, 20)} pathOptions={{ color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.12 }} />
+              <Marker position={[userLocation.latitude, userLocation.longitude]} icon={L.divIcon({ className: 'user-marker', html: '', iconSize: [18, 18] })}><Popup>Your GPS location · accuracy {Math.round(userLocation.accuracy)} m</Popup></Marker>
+            </>}
+            {pendingPosition && <Marker position={[pendingPosition.latitude, pendingPosition.longitude]} icon={L.divIcon({ className: 'custom-marker pending-marker', html: '<div></div>', iconSize: [28, 28] })}><Popup>Map position pending application</Popup></Marker>}
             {facilities.map(facility => (
               <Marker key={facility.id} position={[facility.latitude, facility.longitude]} icon={facilityIcon(facility)} eventHandlers={{ click: () => setSelectedFacility(facility) }}>
                 <Popup><strong>{facility.name}</strong><br />{categoryLabels[facility.category]}</Popup>
@@ -340,7 +357,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
           ) : (
             <div>
               <div className="card-head"><div><span>NEARBY FACILITIES</span><h3>{facilityLoading ? 'Searching…' : `${facilities.length} result${facilities.length === 1 ? '' : 's'}`}</h3></div></div>
-              {facilityError ? <p className="facility-error"><AlertCircle /> {facilityError}</p> : facilityLoading ? <p className="small-note">Searching the public OpenStreetMap facility provider…</p> : facilities.length === 0 ? <div className="facility-empty"><MapPin /><p>Use “Search this area” to find nearby public facilities.</p></div> : (
+              {facilityError ? <div className="facility-error"><p><AlertCircle /> {facilityError}</p><a className="secondary-btn" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(categories[0] ?? 'hospital')}#map=13/${referencePoint[0]}/${referencePoint[1]}`} target="_blank" rel="noreferrer">Open external OpenStreetMap search</a></div> : facilityLoading ? <p className="small-note">Searching public OpenStreetMap facility providers…</p> : facilities.length === 0 ? <div className="facility-empty"><MapPin /><p>Use “Search this area” to find nearby public facilities.</p></div> : (
                 <div className="facility-list">
                   {facilities.map(facility => (
                     <button key={facility.id} onClick={() => setSelectedFacility(facility)}>
@@ -356,9 +373,10 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
         </aside>
       </div>
       <div className="map-actions location-actions">
+        {pendingPosition && <button className="primary-btn" onClick={() => void applyMapPosition()}>Use this location for weather</button>}
         <button className="secondary-btn" onClick={copyLocation}>Copy location link</button>
         <button className="secondary-btn" onClick={shareLocation}><Share2 /> Share location</button>
-        {userLocation && <button className="danger-outline" onClick={clearLocation}>Clear location</button>}
+        {(pendingPosition || userLocation) && <button className="danger-outline" onClick={clearLocation}>Clear location</button>}
       </div>
       {message && <p className="map-message" role="status">{message}</p>}
       {consentOpen && <div className="modal-backdrop" role="dialog" aria-modal="true"><div className="modal"><h2>Use my location?</h2><p>Browser geolocation will obtain your coordinates to center the map and optionally search nearby facilities. It is used only after this consent and is not permanently stored or sent to Gemini.</p><p className="small-note">OpenStreetMap and Overpass receive the selected reference point only when you run a facility search.</p><div className="modal-actions"><button className="secondary-btn" onClick={() => setConsentOpen(false)}>Cancel</button><button className="primary-btn" onClick={grantLocation}>Allow location</button></div></div></div>}
