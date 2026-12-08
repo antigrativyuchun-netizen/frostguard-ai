@@ -11,15 +11,23 @@ function normalize(value: string) {
 }
 
 function matchesArea(area: string, city: Record<string, unknown>) {
-  const names = [city.admin1, city.district, city.name]
-    .filter((value): value is string => typeof value === 'string')
-    .map(normalize)
-    .map(name => name.replace(/ (viloyati|oblasti|region|province|district)$/u, ''))
   const normalizedArea = normalize(area).replace(/ (oblasti|oblast|область|region|province|district).*$/u, '').replace(/ (предгорные|горные).*$/u, '')
-  return names.some(name => {
-    const shortName = name.replace(/ (viloyati|oblasti|region|province|district)$/u, '')
-    return normalizedArea.includes(shortName) || shortName.includes(normalizedArea)
-  })
+  const names = normalize([city.admin1, city.district, city.name].filter((value): value is string => typeof value === 'string').join(' '))
+  const aliasGroups: string[][] = [
+    ['samarkand', 'samarqand', 'самарканд'],
+    ['tashkent', 'toshkent', 'ташкент'],
+    ['bukhara', 'buxoro', 'бухара'],
+    ['andijan', 'andijon', 'андижан'],
+    ['fergana', 'fargona', 'фергана'],
+    ['jizzakh', 'jizzax', 'джизак'],
+    ['namangan', 'наманган'],
+    ['navoi', 'navoiy', 'навоий'],
+    ['qashqadaryo', 'kashkadarya', 'кашкадарья'],
+    ['surxondaryo', 'surkhandarya', 'сурхандарья'],
+    ['sirdaryo', 'syrdarya', 'сырдарья'],
+    ['khorezm', 'xorazm', 'хорезм'],
+  ]
+  return aliasGroups.some(group => group.some(alias => names.includes(alias) && normalizedArea.includes(alias)))
 }
 
 function textTag(entry: string, tag: string) {

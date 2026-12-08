@@ -50,13 +50,22 @@ function normalize(value: string) {
 
 function warningMatchesLocation(area: string, city: City) {
   const areaNormalized = normalize(area).replace(/ (oblasti|oblast|область|region|province|district).*$/u, '').replace(/ (предгорные|горные).*$/u, '')
-  const locationNames = [city.admin1, city.name, city.district]
-    .filter((value): value is string => Boolean(value))
-    .map(normalize)
-  return locationNames.some(name => {
-    const shortName = name.replace(/ (viloyati|oblasti|region|province|district)$/u, '')
-    return areaNormalized.includes(shortName) || shortName.includes(areaNormalized)
-  })
+  const locationNames = normalize([city.admin1, city.name, city.district].filter((value): value is string => Boolean(value)).join(' '))
+  const aliasGroups: string[][] = [
+    ['samarkand', 'samarqand', 'самарканд'],
+    ['tashkent', 'toshkent', 'ташкент'],
+    ['bukhara', 'buxoro', 'бухара'],
+    ['andijan', 'andijon', 'андижан'],
+    ['fergana', 'fargona', 'фергана'],
+    ['jizzakh', 'jizzax', 'джизак'],
+    ['namangan', 'наманган'],
+    ['navoi', 'navoiy', 'навоий'],
+    ['qashqadaryo', 'kashkadarya', 'кашкадарья'],
+    ['surxondaryo', 'surkhandarya', 'сурхандарья'],
+    ['sirdaryo', 'syrdarya', 'сырдарья'],
+    ['khorezm', 'xorazm', 'хорезм'],
+  ]
+  return aliasGroups.some(group => group.some(alias => locationNames.includes(alias) && areaNormalized.includes(alias)))
 }
 
 export async function fetchOfficialUzbekistanAlerts(city: City, signal?: AbortSignal): Promise<{ status: 'live' | 'unavailable'; alerts: OfficialWeatherAlert[] }> {
