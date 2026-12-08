@@ -79,8 +79,9 @@ function MapResize({ fullscreen }: { fullscreen: boolean }) {
   return null
 }
 
-export default function SafetyMap({ city, onCityChange }: { city: City; onCityChange?: (city: City) => void }) {
+export default function SafetyMap({ city, onCityChange }: { city: City | null; onCityChange?: (city: City) => void }) {
   const locationContext = useLocationContext()
+  const activeMapCity: City = city ?? { name: 'Choose a location', latitude: 20, longitude: 0 }
   const userLocation = locationContext.devicePosition
   const [consentOpen, setConsentOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
@@ -141,11 +142,16 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }, [query])
 
   const referencePoint = useMemo<[number, number]>(
-    () => [city.latitude, city.longitude],
-    [city],
+    () => [activeMapCity.latitude, activeMapCity.longitude],
+    [activeMapCity.latitude, activeMapCity.longitude],
   )
 
   const searchFacilities = async () => {
+    if (!city) {
+      setFacilities([])
+      setFacilityError('Choose a location before searching for facilities.')
+      return
+    }
     if (!categories.length) {
       setFacilities([])
       setFacilityError('Select at least one facility category.')
@@ -234,11 +240,16 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
 
   useEffect(() => {
     if (!categories.length) return
+    if (!city) {
+      setFacilities([])
+      setFacilityLoading(false)
+      return
+    }
     const key = `${city.latitude.toFixed(4)}:${city.longitude.toFixed(4)}`
     if (automaticSearchKey.current === key) return
     automaticSearchKey.current = key
     void searchFacilitiesRef.current()
-  }, [city.latitude, city.longitude, categories.length])
+  }, [city?.latitude, city?.longitude, categories.length])
 
   useEffect(() => () => facilityController.current?.abort(), [])
   useEffect(() => () => {
@@ -285,7 +296,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }
 
   const clearLocation = () => {
-    locationContext.clearDeviceLocation()
+    locationContext.clearSelectedLocation()
     setPendingPosition(null)
     setFacilities([])
     setSelectedFacility(null)
@@ -293,7 +304,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }
 
   const copyLocation = async () => {
-    const point = [city.latitude, city.longitude]
+    const point = [activeMapCity.latitude, activeMapCity.longitude]
     const url = `https://www.openstreetmap.org/?mlat=${point[0]}&mlon=${point[1]}#map=13/${point[0]}/${point[1]}`
     try {
       await navigator.clipboard.writeText(url)
@@ -304,7 +315,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
   }
 
   const shareLocation = async () => {
-    const point = [city.latitude, city.longitude]
+    const point = [activeMapCity.latitude, activeMapCity.longitude]
     const url = `https://www.openstreetmap.org/?mlat=${point[0]}&mlon=${point[1]}#map=13/${point[0]}/${point[1]}`
     if (navigator.share) {
       try {
@@ -354,7 +365,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
             ))}
           </div>}
         </div>
-        <span className="map-reference"><MapPin /> {city.name}</span>
+        <span className="map-reference"><MapPin /> {city?.name ?? 'Choose a location'}</span>
       </div>
       <div className="facility-toolbar" aria-label="Facility filters">
         {(['hospital', 'clinic', 'pharmacy', 'fire_station', 'police'] as FacilityCategory[]).map(category => (
@@ -388,7 +399,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
           </div>
           {mapMode === '2d' ? <MapContainer
               ref={mapRef}
-              center={[city.latitude, city.longitude]}
+              center={[activeMapCity.latitude, activeMapCity.longitude]}
               zoom={11}
               scrollWheelZoom
             >
@@ -401,11 +412,11 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
                   tileerror: () => setTileError(true),
                 }}
               />
-              <Recenter city={city} />
+              <Recenter city={activeMapCity} />
               <MapClick onSelect={(latitude, longitude) => setPendingPosition({ latitude, longitude })} />
               <MapResize fullscreen={fullscreen} />
-              <Marker position={[city.latitude, city.longitude]} icon={L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28, 28] })}>
-                <Popup><strong>{city.name}</strong><br />Selected location{locationContext.weather ? <><br />Weather: {locationContext.weather.temperature ?? '--'}°C · code {locationContext.weather.code}</> : null}</Popup>
+              <Marker position={[activeMapCity.latitude, activeMapCity.longitude]} icon={L.divIcon({ className: 'custom-marker', html: '<div></div>', iconSize: [28, 28] })}>
+                <Popup><strong>{activeMapCity.name}</strong><br />Selected location{locationContext.weather ? <><br />Weather: {locationContext.weather.temperature ?? '--'}°C · code {locationContext.weather.code}</> : null}</Popup>
               </Marker>
               {userLocation && <>
                 <Circle center={[userLocation.latitude, userLocation.longitude]} radius={Math.max(userLocation.accuracy, 20)} pathOptions={{ color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.12 }} />
@@ -418,7 +429,7 @@ export default function SafetyMap({ city, onCityChange }: { city: City; onCityCh
                 </Marker>
               ))}
             </MapContainer> : <Suspense fallback={<div className="map-loading">Loading 3D map…</div>}><SafetyMap3D
-              city={city}
+              city={activeMapCity}
               facilities={facilities}
               selectedFacility={selectedFacility}
               userLocation={userLocation}

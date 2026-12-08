@@ -546,6 +546,36 @@ button {
     place-items: center
 }
 
+.hero-preview {
+    perspective: 900px
+}
+
+.preview-card {
+    animation: frostguard-float 6s ease-in-out infinite
+}
+
+.preview-orbit {
+    animation: frostguard-orbit 18s linear infinite
+}
+
+@keyframes frostguard-float {
+
+    0%,
+    100% {
+        transform: translateY(0) rotate(-3deg) rotateX(1deg)
+    }
+
+    50% {
+        transform: translateY(-10px) rotate(-1deg) rotateX(-1deg)
+    }
+}
+
+@keyframes frostguard-orbit {
+    to {
+        transform: rotate(360deg)
+    }
+}
+
 .preview-orbit {
     position: absolute;
     width: 420px;
@@ -803,6 +833,37 @@ button {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
     margin: 16px 0
+}
+
+.chart-placeholder {
+    height: 260px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 24px 16px
+}
+
+.chart-placeholder span {
+    flex: 1;
+    height: 18%;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(56, 189, 248, .28), rgba(37, 99, 235, .06))
+}
+
+.chart-placeholder span:nth-child(2) {
+    height: 42%
+}
+
+.chart-placeholder span:nth-child(3) {
+    height: 68%
+}
+
+.chart-placeholder span:nth-child(4) {
+    height: 52%
+}
+
+.chart-placeholder span:nth-child(5) {
+    height: 82%
 }
 
 .weather-alerts-section>.card-head {
@@ -2374,6 +2435,32 @@ button {
         grid-template-columns: repeat(2, 1fr)
     }
 
+    .hero-weather {
+        min-height: 220px;
+        padding: 16px
+    }
+
+    .temperature {
+        margin: 16px 0
+    }
+
+    .temperature>strong {
+        font-size: 44px
+    }
+
+    .weather-grid {
+        gap: 10px
+    }
+
+    .weather-grid>.card {
+        border-radius: 16px
+    }
+
+    .bottom-nav {
+        height: calc(64px + env(safe-area-inset-bottom));
+        padding-bottom: env(safe-area-inset-bottom)
+    }
+
     .page-heading h1 {
         font-size: 22px
     }
@@ -2596,6 +2683,23 @@ button {
     background-image: linear-gradient(120deg, #bfdbfe, #eff6ff 80%)
 }
 
+.weather-rain::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(105deg, transparent 0 12px, rgba(37, 99, 235, .22) 13px 14px, transparent 15px 24px);
+    background-size: 80px 80px;
+    animation: weather-rainfall 1.2s linear infinite
+}
+
+@keyframes weather-rainfall {
+    to {
+        background-position: 0 80px
+    }
+}
+
 .weather-storm {
     background-image: linear-gradient(120deg, #c4b5fd, #dbeafe 80%)
 }
@@ -2610,17 +2714,23 @@ button {
     z-index: 0;
     inset: 0;
     pointer-events: none;
-    background-image: radial-gradient(circle, rgba(255,255,255,.9) 1px, transparent 2px), radial-gradient(circle, rgba(148,163,184,.35) 1px, transparent 2px);
+    background-image: radial-gradient(circle, rgba(255, 255, 255, .9) 1px, transparent 2px), radial-gradient(circle, rgba(148, 163, 184, .35) 1px, transparent 2px);
     background-size: 38px 38px, 61px 61px;
     animation: weather-snowfall 12s linear infinite
 }
 
 @keyframes weather-snowfall {
-    to { background-position: 0 120px, 0 180px }
+    to {
+        background-position: 0 120px, 0 180px
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .weather-snow::after { animation: none }
+
+    .weather-snow::after,
+    .weather-rain::after {
+        animation: none
+    }
 }
 
 :root[data-theme=dark] .weather-clear {

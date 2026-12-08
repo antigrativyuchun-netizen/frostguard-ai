@@ -19,6 +19,12 @@ async function mockWeather(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await mockWeather(page)
+  await page.addInitScript(() => {
+    localStorage.setItem('frostguard.location.v1', JSON.stringify({
+      city: { name: 'Tashkent', admin1: 'Tashkent', country: 'Uzbekistan', latitude: 41.2995, longitude: 69.2401, timezone: 'Asia/Tashkent' },
+      source: 'saved',
+    }))
+  })
   await page.goto('/app')
   const skip = page.getByRole('button', { name: 'Skip' })
   if (await skip.isVisible().catch(() => false)) await skip.click()
@@ -76,11 +82,37 @@ test('weather loading status does not shift Overview cards', async ({ page }) =>
   expect(Math.abs(topAfterWeather - topWhileLoading)).toBeLessThanOrEqual(12)
 })
 
+test('new visitor is not assigned a hardcoded city and search supports keyboard selection', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem('frostguard.location.v1')
+    localStorage.removeItem('frostguard.location-consent.v1')
+    localStorage.removeItem('frostguard.weather.v1')
+    localStorage.removeItem('frostguard.weather.v3')
+    localStorage.removeItem('frostguard.weather.v3.41.300_69.240')
+  })
+  await page.goto('/app')
+  const skip = page.getByRole('button', { name: 'Skip' })
+  if (await skip.count()) await skip.click()
+  const notNow = page.getByRole('button', { name: 'Not now' })
+  if (await notNow.count()) await notNow.click()
+  await expect(page.getByText('Location not selected', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Tashkent', { exact: true })).toHaveCount(0)
+  const search = page.getByRole('combobox', { name: 'Search city' })
+  await search.fill('Lon')
+  await expect(page.locator('.search-results')).toBeVisible()
+  await search.press('ArrowDown')
+  const activeOption = page.locator('[role="option"][aria-selected="true"]')
+  await expect(activeOption).toBeVisible()
+  const selectedName = (await activeOption.locator('strong').textContent())?.trim()
+  await search.press('Enter')
+  await expect(page.getByText(selectedName || 'Location', { exact: true }).first()).toBeVisible()
+})
+
 test('city search and live mocked weather', async ({ page }) => {
   await page.goto('/app')
-  await page.getByRole('textbox', { name: 'Search city' }).fill('Lon')
-  await expect(page.locator('.search-results').getByRole('button', { name: /London/i }).first()).toBeVisible()
-  await page.locator('.search-results').getByRole('button', { name: /London/i }).first().click()
+  await page.getByRole('combobox', { name: 'Search city' }).fill('Lon')
+  await expect(page.locator('.search-results').getByRole('option', { name: /London/i }).first()).toBeVisible()
+  await page.locator('.search-results').getByRole('option', { name: /London/i }).first().click()
   await expect(page.getByText('London', { exact: true }).first()).toBeVisible()
 })
 

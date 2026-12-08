@@ -37,6 +37,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - A fresh Lighthouse audit of the production app recorded Performance **96**, Accessibility 89, Best Practices 100, and SEO 92. Core metrics were FCP/LCP 2.2 s, Speed Index 2.3 s, TBT 0 ms, and CLS 0.004.
 - Live Open-Meteo verification covered Urgut and 11 additional global locations. Urgut used `39.40246,67.25138`, elevation `1001 m`, timezone `Asia/Samarkand`, and returned `5.0°C`, clear code `0`, and no rain/snow at the checked time. Provider values are not altered to match other providers.
 - The deployed Uzhydromet proxy verified geographic filtering: Urgut/Samarkand returned only Samarkand-area entries and Tashkent returned only Tashkent-area entries. Official warning availability changes with the upstream feed and must be rechecked at runtime.
+- Phase 17 removed hardcoded first-visit location assumptions, added consent-gated GPS/weather synchronization, accessible keyboard city search, deferred WeatherCharts loading, and mobile-safe weather/rain/snow presentation.
 
 ## Limitations
 - Public facility names and data may be incomplete or outdated. Facility availability, shelter status, and route safety are not validated.

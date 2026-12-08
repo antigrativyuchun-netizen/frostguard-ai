@@ -66,6 +66,14 @@
 - **VERIFIED LIVE:** `/api/official-alerts` after deployment returned exactly two Samarkand-area Uzhydromet rain entries for Urgut/Samarkand and exactly two Tashkent-area entries for Tashkent. It no longer returns unrelated Uzbekistan regions.
 - Browser notifications require explicit permission, are deduplicated by alert identifier, and remain separate from emergency-service actions.
 - The fresh 10-day UI and 10-day provider mapping remain browser-verifiable after deployment.
+
+## Phase 17 automatic location and responsive release
+- **VERIFIED WITH MOCKS:** A first visit no longer starts with a hardcoded Tashkent active location. Automated browser coverage verifies “Location not selected,” consent denial/manual fallback, keyboard city search, and the no-location state.
+- **IMPLEMENTED:** Browser Geolocation is consent-gated, exact device coordinates remain separate from display locality, and reverse-geocoding failures retain coordinate-based weather instead of reverting to a hardcoded city.
+- **VERIFIED WITH MOCKS:** Chromium and WebKit pass 40 browser tests with 2 Supabase-auth tests skipped. Responsive widths and map-layout regressions pass in both browsers.
+- **IMPLEMENTED:** The WeatherCharts module is deferred until the chart enters the viewport, and rain/snow condition animations are driven by WMO weather codes rather than probability.
+- **IMPLEMENTED:** The public landing preview is explicitly labeled “Illustrative Demo” and no longer presents a real-looking city in the decorative preview.
+- **BLOCKED:** Physical GPS permission, authenticated Supabase CRUD/Realtime/RLS, and genuine browser notification permission require manual device/account authorization.
 - ChatGPT and GitHub Copilot assistance is disclosed; no participant contributions are invented.
 
 ## Remaining manual actions

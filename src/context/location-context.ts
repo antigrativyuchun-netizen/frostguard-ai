@@ -13,6 +13,7 @@ export type LocationContextValue = LocationState & {
   selectMapPosition: (latitude: number, longitude: number) => Promise<void>
   clearLocationError: () => void
   clearDeviceLocation: () => void
+  clearSelectedLocation: () => void
 }
 
 export const LocationContext = createContext<LocationContextValue | null>(null)

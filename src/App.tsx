@@ -7,7 +7,7 @@ import {
   Sun, ThermometerSnowflake, X, ClipboardList, RefreshCw,
 } from 'lucide-react'
 import type { City, Theme, Unit, WeatherData } from './types'
-import { DEFAULT_CITY, searchCities, weatherCodeDescription } from './services/weather.service'
+import { searchCities, weatherCodeDescription } from './services/weather.service'
 import { assessWinterRisk } from './utils/risk-engine'
 import { clearCurrentStorageScope, KEYS, loadJson, saveJson } from './utils/storage'
 import { answerWeatherQuestion, askAssistant, askLocalAssistant, getAssistantStatus, initializeLocalAssistant, isLocalAssistantReady, LOCAL_MODEL_ID, offlineAnswer, type ChatMessage } from './services/assistant.service'
@@ -21,7 +21,7 @@ const WeatherCharts = lazy(() => import('./components/charts/WeatherCharts'))
 
 type Prefs = { theme: Theme; unit: Unit; reduced: boolean; city: City }
 type AppNotification = { id: string; title: string; message: string; category: string; isRead: boolean; createdAt: string }
-const defaultPrefs: Prefs = { theme: 'light', unit: 'celsius', reduced: false, city: DEFAULT_CITY }
+const defaultPrefs: Prefs = { theme: 'light', unit: 'celsius', reduced: false, city: { name: 'Location not selected', latitude: 0, longitude: 0 } }
 
 
 function usePrefs() {
@@ -54,6 +54,7 @@ function AppShell() {
   const [mobileMenu, setMobileMenu] = useState(false)
   const [cityQuery, setCityQuery] = useState('')
   const [cityResults, setCityResults] = useState<City[]>([])
+  const [citySearchIndex, setCitySearchIndex] = useState(-1)
   const [showOnboarding, setShowOnboarding] = useState(() => loadJson<boolean>(KEYS.onboarding, false) !== true)
   const [showLocationPrompt, setShowLocationPrompt] = useState(() => loadJson<boolean>(KEYS.locationPrompt, false) !== true)
   const [onboardingStep, setOnboardingStep] = useState(0)
@@ -73,6 +74,12 @@ function AppShell() {
   }, [prefs.theme, prefs.unit, prefs.reduced, prefs.city.name, prefs.city.latitude, prefs.city.longitude, cloudUser, cloudSyncEnabled, cloudDataReady, syncNow])
 
   useEffect(() => {
+    if (!activeCity) {
+      setOfficialAlerts([])
+      setOfficialAlertStatus('live')
+      setAdvisories([])
+      return
+    }
     const controller = new AbortController()
     setAdvisories(generateWeatherAdvisories(weather))
     void fetchOfficialUzbekistanAlerts(activeCity, controller.signal).then(result => {
@@ -81,7 +88,7 @@ function AppShell() {
       setOfficialAlertStatus(result.status)
     })
     return () => controller.abort()
-  }, [activeCity.latitude, activeCity.longitude, activeCity.admin1, activeCity.country, weather?.dataTimestamp, weather?.fetchedAt])
+  }, [activeCity?.latitude, activeCity?.longitude, activeCity?.admin1, activeCity?.country, weather?.dataTimestamp, weather?.fetchedAt])
 
   useEffect(() => {
     saveJson(KEYS.notifications, notifications)
@@ -179,13 +186,13 @@ function AppShell() {
           ...(remote.selected_city ? { city: remote.selected_city } : {}),
         })
       if (remote.selected_city
-        && (locationContext.activeCity.latitude !== remote.selected_city.latitude || locationContext.activeCity.longitude !== remote.selected_city.longitude)) {
+        && (locationContext.activeCity?.latitude !== remote.selected_city.latitude || locationContext.activeCity?.longitude !== remote.selected_city.longitude)) {
         selectGlobalCity(remote.selected_city, 'saved')
       }
     }
     window.addEventListener('frostguard:preferences-sync', receive)
     return () => window.removeEventListener('frostguard:preferences-sync', receive)
-  }, [locationContext.activeCity.latitude, locationContext.activeCity.longitude, selectGlobalCity, setPrefs])
+  }, [locationContext.activeCity?.latitude, locationContext.activeCity?.longitude, selectGlobalCity, setPrefs])
 
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
@@ -199,13 +206,18 @@ function AppShell() {
   }, [showOnboarding])
 
   useEffect(() => {
+    if (!activeCity) return
     setPrefs(current => current.city.latitude === activeCity.latitude && current.city.longitude === activeCity.longitude
       ? current
       : { ...current, city: activeCity })
   }, [activeCity, setPrefs])
 
   useEffect(() => {
-    if (!cityQuery.trim()) return
+    if (!cityQuery.trim()) {
+      setCityResults([])
+      setCitySearchIndex(-1)
+      return
+    }
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try { setCityResults(await searchCities(cityQuery, controller.signal)) } catch { if (!controller.signal.aborted) setCityResults([]) }
@@ -217,6 +229,7 @@ function AppShell() {
     selectGlobalCity(city, 'city')
     setCityQuery('')
     setCityResults([])
+    setCitySearchIndex(-1)
   }
   const conversion = (n: number | null) => n == null ? '--' : prefs.unit === 'fahrenheit' ? Math.round(n * 9 / 5 + 32) : Math.round(n)
   const unit = prefs.unit === 'fahrenheit' ? '°F' : '°C'
@@ -271,12 +284,36 @@ function AppShell() {
           <button className="icon-btn menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
           <div className="city-search">
             <Compass />
-            <input aria-label="Search city" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder="Search city worldwide" />
-            {cityResults.length > 0 && <div className="search-results">
-              {cityResults.map(city => <button key={`${city.name}-${city.latitude}`} onClick={() => selectCity(city)}><strong>{city.name}</strong><span>{city.admin1 ? `${city.admin1}, ` : ''}{city.country}</span></button>)}
+            <input
+              aria-label="Search city"
+              role="combobox"
+              aria-expanded={cityResults.length > 0}
+              aria-controls="city-search-results"
+              aria-activedescendant={citySearchIndex >= 0 ? `city-result-${citySearchIndex}` : undefined}
+              value={cityQuery}
+              onChange={e => { setCityQuery(e.target.value); setCitySearchIndex(-1) }}
+              onKeyDown={event => {
+                if (event.key === 'ArrowDown' && cityResults.length) {
+                  event.preventDefault()
+                  setCitySearchIndex(index => (index + 1) % cityResults.length)
+                } else if (event.key === 'ArrowUp' && cityResults.length) {
+                  event.preventDefault()
+                  setCitySearchIndex(index => index <= 0 ? cityResults.length - 1 : index - 1)
+                } else if (event.key === 'Enter' && citySearchIndex >= 0 && cityResults[citySearchIndex]) {
+                  event.preventDefault()
+                  selectCity(cityResults[citySearchIndex])
+                } else if (event.key === 'Escape') {
+                  setCityResults([])
+                  setCitySearchIndex(-1)
+                }
+              }}
+              placeholder="Search city worldwide"
+            />
+            {cityResults.length > 0 && <div className="search-results" id="city-search-results" role="listbox">
+              {cityResults.map((city, index) => <button id={`city-result-${index}`} role="option" aria-selected={citySearchIndex === index} key={`${city.name}-${city.latitude}-${city.longitude}`} onClick={() => selectCity(city)}><strong>{city.name}</strong><span>{city.district ? `${city.district}, ` : city.admin1 ? `${city.admin1}, ` : ''}{city.country}</span></button>)}
             </div>}
           </div>
-          <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{activeCity.name}</button>
+          <button className="location-label" onClick={() => navigate('/app/map')}><span className="live-dot" />{activeCity?.name ?? 'Location not selected'}</button>
           <div className="top-actions">
             <button className="icon-btn notification-button" title="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell />{notifications.some(item => !item.isRead) && <span className="notification-dot" />}</button>
             <button className="icon-btn" title="Theme" onClick={() => setPrefs(p => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' }))}>{prefs.theme === 'dark' ? <Sun /> : <Moon />}</button>
@@ -317,6 +354,31 @@ function AppShell() {
 
 function PageLoading() { return <div className="page-loading"><span /><span /><span /></div> }
 
+function DeferredWeatherChart({ data, metricLabel, metric, setMetric }: {
+  data: { time: string; value: number | null }[]
+  metricLabel: string
+  metric: 'temperature' | 'precipitation' | 'snowfall' | 'wind' | 'uv'
+  setMetric: Dispatch<SetStateAction<'temperature' | 'precipitation' | 'snowfall' | 'wind' | 'uv'>>
+}) {
+  const ref = useRef<HTMLElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (!ref.current || !('IntersectionObserver' in window)) {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setVisible(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '240px' })
+    observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [])
+  return <article ref={ref} className="card wide-chart"><div className="card-head"><div><span>FORECAST DETAIL</span><h3>{metricLabel}</h3></div><div className="segmented" aria-label="Weather chart metric">{(['temperature', 'precipitation', 'snowfall', 'wind', 'uv'] as const).map(value => <button key={value} className={metric === value ? 'active' : ''} aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'uv' ? 'UV' : value}</button>)}</div></div>{visible ? <Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={data} dataKey="value" tall color="#8B5CF6" /></Suspense> : <div className="chart-placeholder" aria-label="Weather chart loading"><span /><span /><span /><span /><span /></div>}</article>
+}
+
 function formatWeatherDataTime(weather: WeatherData) {
   if (weather.dataTimestamp) {
     const localTimestamp = weather.dataTimestamp.replace('T', ' ')
@@ -338,7 +400,7 @@ function weatherLabel(code: number) {
 }
 
 function weatherIcon(code: number, isDay: number | null = 1) {
-  if (![0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,97,99].includes(code)) return Info
+  if (![0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 97, 99].includes(code)) return Info
   if (code === 0) return isDay === 0 ? Moon : Sun
   if ([1, 2].includes(code)) return isDay === 0 ? Cloud : CloudSun
   if (code === 3) return Cloud
@@ -351,6 +413,7 @@ function weatherIcon(code: number, isDay: number | null = 1) {
 }
 
 function weatherSceneClass(code: number, isDay: number | null = 1) {
+  if (![0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 97, 99].includes(code)) return 'weather-unknown'
   if ([71, 73, 75, 77, 85, 86].includes(code)) return 'weather-snow'
   if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'weather-rain'
   if ([95, 96, 97, 99].includes(code)) return 'weather-storm'
@@ -380,7 +443,7 @@ function WeatherStatus({ weather, checkedAt, nextRefreshAt, weatherStatus }: { w
   </div>
 }
 
-function Dashboard({ weather, city, loading, weatherStatus, unit, convert, onRefresh, officialAlerts, officialAlertStatus, advisories }: { weather: WeatherData | null; city: City; loading: boolean; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable'; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void; officialAlerts: OfficialWeatherAlert[]; officialAlertStatus: 'live' | 'unavailable'; advisories: WeatherAdvisory[] }) {
+function Dashboard({ weather, city, loading, weatherStatus, unit, convert, onRefresh, officialAlerts, officialAlertStatus, advisories }: { weather: WeatherData | null; city: City | null; loading: boolean; weatherStatus: 'live' | 'updating' | 'cached' | 'offline' | 'unavailable'; unit: string; convert: (n: number | null) => number | string; onRefresh: () => void; officialAlerts: OfficialWeatherAlert[]; officialAlertStatus: 'live' | 'unavailable'; advisories: WeatherAdvisory[] }) {
   const navigate = useNavigate()
   const checklist = loadJson<Array<{ done?: boolean }>>(KEYS.checklist, [])
   const completed = checklist.filter(item => item.done).length
@@ -405,7 +468,7 @@ function Dashboard({ weather, city, loading, weatherStatus, unit, convert, onRef
     <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>{greeting}, stay prepared.</h1></div><div className="heading-actions"><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
     <section className="weather-grid">
       <article className={`card hero-weather weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
-        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city.name}</h3></div><div className="weather-header-meta"><span className={freshness === 'LIVE' ? 'live-badge' : 'demo-badge muted'} role={loading ? 'status' : undefined}>{freshness}</span><CurrentWeatherIcon /></div></div>
+        <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city?.name ?? 'Location not selected'}</h3></div><div className="weather-header-meta"><span className={freshness === 'LIVE' ? 'live-badge' : 'demo-badge muted'} role={loading ? 'status' : undefined}>{!city ? 'CHOOSE LOCATION' : freshness}</span><CurrentWeatherIcon /></div></div>
         <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherLabel(weather.code) : 'Conditions unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>
         <div className="weather-metrics">
           <div><span>Humidity</span><b>{weather?.humidity ?? '--'}%</b></div><div><span>Wind</span><b>{weather?.wind ?? '--'} km/h</b></div>
@@ -454,8 +517,8 @@ function Landing() {
   return <div className="landing">
     <nav className="landing-nav"><Logo /><div><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><button className="primary-btn" onClick={() => navigate('/app')}>Open app</button></div></nav>
     <header className="hero">
-      <div className="hero-copy"><span className="winter-pill"><CloudSnow /> WINTER SAFETY INTELLIGENCE</span><h1>Winter is unpredictable.<br /><em>Your safety shouldn't be.</em></h1><p>Weather intelligence, practical preparedness, and emergency simulations—designed to help you stay warm, aware, and safe.</p><div className="hero-actions"><button className="primary-btn" onClick={() => navigate('/app')}>Get Started <ChevronRight /></button><a className="secondary-btn" href="#features">Explore Features</a></div></div>
-      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>ILLUSTRATIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Tashkent, Uzbekistan</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Illustrative educational estimate</span></div></div><div className="preview-chart preview-bars" aria-label="Illustrative temperature chart"><span style={{ height: '34%' }} /><span style={{ height: '58%' }} /><span style={{ height: '48%' }} /><span style={{ height: '72%' }} /><span style={{ height: '62%' }} /><span style={{ height: '82%' }} /><span style={{ height: '92%' }} /></div></div></div>
+      <div className="hero-copy"><span className="winter-pill"><CloudSnow /> WINTER SAFETY INTELLIGENCE</span><h1>Winter is unpredictable.<br /><em>Your safety shouldn't be.</em></h1><p>Real-time weather intelligence, practical winter preparedness, and safety guidance — built to help you stay warm, aware, and prepared.</p><div className="hero-actions"><button className="primary-btn" onClick={() => navigate('/app')}>Get Started <ChevronRight /></button><a className="secondary-btn" href="#features">Explore Features</a></div></div>
+      <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>ILLUSTRATIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Illustrative location</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Illustrative educational estimate</span></div></div><div className="preview-chart preview-bars" aria-label="Illustrative temperature chart"><span style={{ height: '34%' }} /><span style={{ height: '58%' }} /><span style={{ height: '48%' }} /><span style={{ height: '72%' }} /><span style={{ height: '62%' }} /><span style={{ height: '82%' }} /><span style={{ height: '92%' }} /></div></div></div>
     </header>
     <section className="feature-band" id="features"><p>Built for winter readiness</p><div><article><Shield /><h3>Know the risks</h3><span>Transparent weather risk estimates</span></article><article><Check /><h3>Prepare with confidence</h3><span>Actionable safety checklists</span></article><article><Map /><h3>Explore safely</h3><span>Consent-based location tools</span></article><article><MessageCircle /><h3>Get guidance</h3><span>Educational offline safety assistant</span></article></div></section>
     <section className="how-section" id="how"><p className="eyebrow">HOW IT WORKS</p><h2>Three steps toward better winter readiness</h2><div><article><b>01</b><h3>Check conditions</h3><p>View live weather and a clearly labeled educational risk estimate.</p></article><article><b>02</b><h3>Prepare essentials</h3><p>Track home, travel, vehicle, and family preparedness tasks.</p></article><article><b>03</b><h3>Practice calmly</h3><p>Use clearly identified simulations to understand response planning.</p></article></div></section>
@@ -511,7 +574,7 @@ function WeatherPage({ weather, loading, checkedAt, nextRefreshAt, weatherStatus
     <div className="weather-page-grid"><article className="card"><div className="card-head"><div><span>{weather?.daily.length === 10 ? '10-DAY OUTLOOK' : 'FORECAST OUTLOOK'}</span><h3>{weather?.city.name ?? 'Forecast unavailable'}</h3></div></div><div className="forecast-row">{weather?.daily.map(day => { const Icon = weatherIcon(day.code); return <button type="button" className={`forecast-day ${selectedDate === day.date ? 'active' : ''}`} aria-pressed={selectedDate === day.date} key={day.date} onClick={() => setSelectedDate(day.date)}><b>{new Date(`${day.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</b><Icon /><strong>{convert(day.max)}°</strong><span>{convert(day.min)}°</span><small>{day.precipProbability ?? '--'}% precip.</small><small>{day.precip ?? '--'} mm rain · {day.snowfall ?? '--'} cm snow</small><small>{day.wind ?? '--'} km/h wind</small></button> })}</div><p className="small-note">Longer-range forecasts may be less certain. Open-Meteo Best Match model selection is used where available.</p></article>
       <article className="card"><div className="card-head"><div><span>RISK ASSESSMENT</span><h3>{risk.level} risk</h3></div><Shield /></div><p className="risk-notice">Educational estimate only—not an official emergency warning.</p><ul className="factor-list">{risk.factors.map(f => <li key={f}><Info />{f}</li>)}</ul><h4>Suggested actions</h4><ul>{risk.actions.map(a => <li key={a}><Check />{a}</li>)}</ul><a className="official-link" href="https://www.weather.gov/" target="_blank" rel="noreferrer">Official weather & emergency information <ChevronRight /></a></article></div>
     <article className="card hourly-forecast-card"><div className="card-head"><div><span>SELECTED DAY · {selectedDate || '—'}</span><h3>Hourly forecast</h3></div></div><div className="forecast-row hourly-row">{selectedHours.map(hour => { const Icon = weatherIcon(hour.code, hour.isDay ?? 1); return <div key={hour.time}><b>{hour.time.slice(11, 16)}</b><Icon /><strong>{convert(hour.temperature)}°</strong><span>{hour.precipProbability ?? '--'}% precip.</span><small>{hour.rain ?? '--'} mm rain · {hour.snowfall ?? '--'} cm snow</small></div> })}</div>{selectedHours.length === 0 && <p className="small-note">Hourly forecast unavailable for the selected date.</p>}</article>
-    <article className="card wide-chart"><div className="card-head"><div><span>FORECAST DETAIL</span><h3>{metricLabel}</h3></div><div className="segmented">{(['temperature', 'precipitation', 'snowfall', 'wind', 'uv'] as const).map(value => <button key={value} className={metric === value ? 'active' : ''} aria-pressed={metric === value} onClick={() => setMetric(value)}>{value === 'uv' ? 'UV' : value}</button>)}</div></div><Suspense fallback={<PageLoading />}><WeatherCharts variant="line" data={chartData} dataKey="value" tall color="#8B5CF6" /></Suspense></article>
+    <DeferredWeatherChart data={chartData} metricLabel={metricLabel} metric={metric} setMetric={setMetric} />
   </div>
 }
 

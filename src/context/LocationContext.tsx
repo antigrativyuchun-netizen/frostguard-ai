@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { City, WeatherData } from '../types'
 import type { LocationPermission, LocationSource, LocationStatus } from '../types/location'
-import { DEFAULT_CITY, fetchWeather, getCachedWeather } from '../services/weather.service'
+import { fetchWeather, getCachedWeather } from '../services/weather.service'
 import { KEYS, loadJson, saveJson } from '../utils/storage'
 import { LocationContext } from './location-context'
 import { getBrowserLocation } from '../services/location.service'
@@ -9,8 +9,8 @@ import { reverseGeocode } from '../services/geocoding.service'
 
 export function LocationProvider({ children }: { children: ReactNode }) {
   const saved = loadJson<{ city: City; source: LocationSource } | null>(KEYS.location, null)
-  const initialCity = saved?.city ?? DEFAULT_CITY
-  const [activeCity, setActiveCity] = useState<City>(initialCity)
+  const initialCity = saved?.city ?? null
+  const [activeCity, setActiveCity] = useState<City | null>(initialCity)
   const [source, setSource] = useState<LocationSource>(saved?.source ?? 'default')
   const [devicePosition, setDevicePosition] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null)
   const [permission, setPermission] = useState<LocationPermission>('unknown')
@@ -18,7 +18,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const [lastLocationUpdate, setLastLocationUpdate] = useState<number | null>(null)
   const [weather, setWeather] = useState<WeatherData | null>(() => {
-    return getCachedWeather(initialCity)
+    return initialCity ? getCachedWeather(initialCity) : null
   })
   const [weatherStatus, setWeatherStatus] = useState<'live' | 'updating' | 'cached' | 'offline' | 'unavailable'>(weather ? 'cached' : 'updating')
   const [lastWeatherCheckedAt, setLastWeatherCheckedAt] = useState<number | null>(() => weather?.fetchedAt ?? null)
@@ -31,6 +31,12 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const geolocationRequest = useRef(0)
 
   const refreshWeather = useCallback(async (force = false) => {
+    if (!activeCity) {
+      setWeather(null)
+      setWeatherStatus('unavailable')
+      setNextWeatherRefreshAt(null)
+      return
+    }
     const key = `${activeCity.latitude.toFixed(4)}:${activeCity.longitude.toFixed(4)}`
     const currentRequest = weatherRequest.current
     if (currentRequest?.key === key) return currentRequest.promise
@@ -151,6 +157,20 @@ export function LocationProvider({ children }: { children: ReactNode }) {
 
   const clearLocationError = useCallback(() => setError(null), [])
   const clearDeviceLocation = useCallback(() => setDevicePosition(null), [])
+  const clearSelectedLocation = useCallback(() => {
+    locationRevision.current += 1
+    geolocationRequest.current += 1
+    setActiveCity(null)
+    setSource('default')
+    setDevicePosition(null)
+    setStatus('idle')
+    setError(null)
+    setWeather(null)
+    weatherRef.current = null
+    setWeatherStatus('unavailable')
+    setNextWeatherRefreshAt(null)
+    localStorage.removeItem(KEYS.location)
+  }, [])
 
   useEffect(() => {
     void refreshWeather()
@@ -214,6 +234,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       selectMapPosition,
       clearLocationError,
       clearDeviceLocation,
+      clearSelectedLocation,
     }}>
       {children}
     </LocationContext.Provider>

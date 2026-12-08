@@ -5,7 +5,7 @@ export type LocationPermission = 'unknown' | 'prompt' | 'granted' | 'denied' | '
 export type LocationStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export interface LocationState {
-  activeCity: City
+  activeCity: City | null
   devicePosition: { latitude: number; longitude: number; accuracy: number } | null
   source: LocationSource
   permission: LocationPermission
