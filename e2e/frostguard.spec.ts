@@ -64,6 +64,8 @@ test('weather loading status does not shift Overview cards', async ({ page }) =>
   await page.evaluate(() => {
     localStorage.removeItem('frostguard.weather.v1')
     localStorage.removeItem('frostguard.weather.v2.41.300_69.240')
+    localStorage.removeItem('frostguard.weather.v3')
+    localStorage.removeItem('frostguard.weather.v3.41.300_69.240')
   })
   await page.goto('/app')
   await expect(page.locator('.hero-weather [role="status"]')).toHaveText('UPDATING')
