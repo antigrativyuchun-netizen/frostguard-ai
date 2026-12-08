@@ -32,6 +32,11 @@
 - The full Lighthouse JSON is saved in the session artifacts. Earlier measurements varied and were lower, so the 96 result is reported as a point-in-time production measurement, not a guaranteed score on every network/device.
 - The production build continues to warn about large 3D/WebLLM/chart chunks. The 3D map and charts are deferred; the optional local model is consent-gated. Do not hide these warnings by changing the chunk limit.
 
+## Phase 18 Lighthouse and accessibility
+- Final Phase 18 bundle removed eager Framer Motion and moved Leaflet CSS behind the map route. The external Google Inter font request was removed in favor of the native UI font stack.
+- Sequential Lighthouse runs remain variable: Landing 69 Performance / 93 Accessibility, Overview 90 / 100, and Weather 87 / 96 in this environment. Weather LCP 2.6 s, Overview LCP 2.8 s, and Landing LCP 4.2 s. CLS was 0 or 0.002 and TBT was 0–10 ms.
+- Concurrent Lighthouse runs were lower; the report distinguishes single-route sequential runs from network-contended runs.
+
 ## Supabase, authentication, and security
 - The existing Supabase integration remains optional and Cloud Sync remains opt-in. No production migration was applied, no RLS policy was weakened, no database was reset, and no remote test account was created.
 - Auth controls are present, but successful sign-up, verification, sign-in, recovery, sign-out/account switching, and session persistence have not been verified using a real account.
