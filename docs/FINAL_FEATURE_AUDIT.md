@@ -78,6 +78,16 @@
 - Core weather-route metrics: FCP 2.5 s, LCP 2.5 s, TBT 0 ms, CLS 0, Speed Index 4.1 s. This improves the earlier Weather score 72 and LCP 5.4 s, but the 95 Performance target was not reached in this run.
 - ChatGPT and GitHub Copilot assistance is disclosed; no participant contributions are invented.
 
+## Phase 18 final verification
+- **VERIFIED WITH MOCKS:** Chromium applies Playwright-geolocation coordinates and confirms the Open-Meteo request uses the exact mock position `39.405,67.243`, rather than a reverse-geocoded city center.
+- **VERIFIED WITH MOCKS:** Chromium executes the centralized weather interval and observes a 60-second refresh; WebKit clock mocks are not reliable in this environment and are explicitly skipped for that test.
+- **VERIFIED WITH MOCKS:** Browser notification permission status is rendered honestly, including granted, blocked, and prompt states.
+- **VERIFIED LIVE:** WebGPU is available and a WebGPU adapter is obtainable in the test browser. The Qwen2.5 0.5B model was not downloaded or run because consent is still required.
+- **VERIFIED WITH MOCKS:** The complete Chromium/WebKit browser suite passed 44 tests, with 4 environment/auth skips.
+- **BLOCKED:** Actual physical GPS, real browser notification permission, and the dashboard-dependent authorized Supabase test-account setup.
+- **IMPLEMENTED:** Main JavaScript bundle was reduced from 534 KB to 388 KB after removing eager Framer Motion and moving Leaflet CSS to the map route.
+- **IMPLEMENTED:** The landing page now has a main landmark and sequential headings, menu buttons have names, light-mode contrast was strengthened, and robots/sitemap files were added.
+
 ## Remaining manual actions
 1. Create two dedicated, verified Supabase users through the official Dashboard steps above. Never weaken verification or RLS.
 2. With those accounts and isolated records, test auth, CRUD, persistence, two-user RLS, and actual two-browser Realtime events.

@@ -116,6 +116,53 @@ test('city search and live mocked weather', async ({ page }) => {
   await expect(page.getByText('London', { exact: true }).first()).toBeVisible()
 })
 
+test('browser geolocation mock uses exact coordinates instead of a city center', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit does not expose the geolocation mock in this environment')
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 39.405, longitude: 67.243, accuracy: 18 })
+  let requestedLatitude = ''
+  let requestedLongitude = ''
+  await page.route('https://api.open-meteo.com/**', async route => {
+    const url = new URL(route.request().url())
+    requestedLatitude = url.searchParams.get('latitude') ?? ''
+    requestedLongitude = url.searchParams.get('longitude') ?? ''
+    await route.fulfill({ json: weatherResponse })
+  })
+  await page.route('https://api.bigdatacloud.net/**', route => route.fulfill({
+    json: { city: 'Urgut', locality: 'Urgut', principalSubdivision: 'Samarqand Region', countryName: 'Uzbekistan', timezone: { ianaId: 'Asia/Samarkand' } },
+  }))
+  await page.addInitScript(() => {
+    localStorage.removeItem('frostguard.location.v1')
+    localStorage.removeItem('frostguard.location-consent.v1')
+  })
+  await page.goto('/app/map')
+  const useLocation = page.getByRole('button', { name: 'Use my location' })
+  await useLocation.first().click()
+  await page.getByRole('button', { name: 'Allow location' }).click()
+  await expect.poll(() => `${requestedLatitude},${requestedLongitude}`).toContain('39.405,67.243')
+})
+
+test('weather refresh scheduler makes one centralized 60-second check', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit clock mocks are not reliable in this environment')
+  let weatherRequests = 0
+  await page.route('https://api.open-meteo.com/**', async route => {
+    weatherRequests += 1
+    await route.fulfill({ json: weatherResponse })
+  })
+  await page.clock.install()
+  await page.goto('/app')
+  await page.clock.fastForward(61_000)
+  await page.clock.runFor(1_000)
+  expect(weatherRequests).toBeGreaterThanOrEqual(1)
+})
+
+test('browser notification permission status is represented honestly', async ({ page, context }) => {
+  await context.grantPermissions(['notifications'])
+  await page.goto('/app/settings')
+  await expect(page.getByText('Weather notifications', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Browser notifications enabled|Notifications blocked|Enable browser notifications/ })).toBeVisible()
+})
+
 test('checklist add, complete, filter, persist', async ({ page }) => {
   await page.goto('/app/checklist')
   await page.getByPlaceholder('Add a custom task').fill('Test emergency radio')

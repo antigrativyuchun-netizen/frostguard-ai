@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { AlertCircle, LocateFixed, MapPin, Navigation, Search, Share2, X } from 'lucide-react'
 import type { City, WeatherData } from '../types'
 import { fetchWeather, searchCities } from '../services/weather.service'

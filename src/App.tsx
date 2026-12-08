@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle, Bell, BookOpen, Check, ChevronRight, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudSnow, CloudRain, CloudSun, Compass,
   HeartPulse, Home, Info, LocateFixed, Map, Menu, MessageCircle, Moon, Settings, Shield,
@@ -270,7 +269,7 @@ function AppShell() {
         </div>
       </div></div>}
       <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
-        <div className="sidebar-head"><Logo /><button className="icon-btn close-mobile" onClick={() => setMobileMenu(false)}><X /></button></div>
+        <div className="sidebar-head"><Logo /><button className="icon-btn close-mobile" aria-label="Close navigation" onClick={() => setMobileMenu(false)}><X /></button></div>
         <nav>
           {nav.map(([to, label, Icon]) => <NavLink key={to} to={to} end={to === '/app'} onClick={() => setMobileMenu(false)}><Icon /><span>{label}</span></NavLink>)}
         </nav>
@@ -281,7 +280,7 @@ function AppShell() {
       {mobileMenu && <button className="scrim" aria-label="Close menu" onClick={() => setMobileMenu(false)} />}
       <main>
         <header className="topbar">
-          <button className="icon-btn menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
+          <button className="icon-btn menu-button" aria-label="Open navigation" onClick={() => setMobileMenu(true)}><Menu /></button>
           <div className="city-search">
             <Compass />
             <input
@@ -327,22 +326,20 @@ function AppShell() {
           if (item.category === 'weather') navigate('/app/weather')
         }}><Info /><div><b>{item.title}</b><p>{item.message}</p><small>{new Date(item.createdAt).toLocaleString()}</small></div></button>)}</div><div className="notification-actions"><button className="text-link" onClick={() => setNotifications(current => current.map(item => ({ ...item, isRead: true })))}>Mark all as read</button><button className="text-link" onClick={() => setNotifications([])}>Clear notifications</button></div></>}</div>}
         <div className="content">
-          <AnimatePresence mode="wait">
-            <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: prefs.reduced ? 0 : .22 }}>
-              <Routes>
-                <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} weatherStatus={weatherStatus} unit={unit} convert={conversion} onRefresh={() => void refreshWeather(true)} officialAlerts={officialAlerts} officialAlertStatus={officialAlertStatus} advisories={advisories} />} />
-                <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} checkedAt={lastWeatherCheckedAt} nextRefreshAt={nextWeatherRefreshAt} weatherStatus={weatherStatus} refreshWeather={() => refreshWeather(true)} unit={unit} convert={conversion} officialAlerts={officialAlerts} officialAlertStatus={officialAlertStatus} advisories={advisories} />} />
-                <Route path="checklist" element={<ChecklistPage />} />
-                <Route path="plan" element={<PlanPage weather={weather} />} />
-                <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={activeCity} onCityChange={selectGlobalCity} /></Suspense>} />
-                <Route path="assistant" element={<AssistantPage />} />
-                <Route path="sos" element={<SOSPage weather={weather} />} />
-                <Route path="community" element={<CommunityPage />} />
-                <Route path="resources" element={<ResourcesPage />} />
-                <Route path="settings" element={<SettingsPage prefs={prefs} setPrefs={setPrefs} />} />
-              </Routes>
-            </motion.div>
-          </AnimatePresence>
+          <div key={location.pathname} className={`route-enter${prefs.reduced ? ' reduced' : ''}`}>
+            <Routes>
+              <Route path="" element={<Dashboard weather={weather} city={activeCity} loading={loadingWeather} weatherStatus={weatherStatus} unit={unit} convert={conversion} onRefresh={() => void refreshWeather(true)} officialAlerts={officialAlerts} officialAlertStatus={officialAlertStatus} advisories={advisories} />} />
+              <Route path="weather" element={<WeatherPage weather={weather} loading={loadingWeather} checkedAt={lastWeatherCheckedAt} nextRefreshAt={nextWeatherRefreshAt} weatherStatus={weatherStatus} refreshWeather={() => refreshWeather(true)} unit={unit} convert={conversion} officialAlerts={officialAlerts} officialAlertStatus={officialAlertStatus} advisories={advisories} />} />
+              <Route path="checklist" element={<ChecklistPage />} />
+              <Route path="plan" element={<PlanPage weather={weather} />} />
+              <Route path="map" element={<Suspense fallback={<PageLoading />}><SafetyMap city={activeCity} onCityChange={selectGlobalCity} /></Suspense>} />
+              <Route path="assistant" element={<AssistantPage />} />
+              <Route path="sos" element={<SOSPage weather={weather} />} />
+              <Route path="community" element={<CommunityPage />} />
+              <Route path="resources" element={<ResourcesPage />} />
+              <Route path="settings" element={<SettingsPage prefs={prefs} setPrefs={setPrefs} />} />
+            </Routes>
+          </div>
         </div>
       </main>
       <nav className="bottom-nav">
@@ -466,6 +463,7 @@ function Dashboard({ weather, city, loading, weatherStatus, unit, convert, onRef
   const riskColor = risk.level === 'Low' ? 'success' : risk.level === 'Moderate' ? 'warning' : risk.level === 'Unknown' ? 'muted' : 'danger'
   return <div className="dashboard">
     <div className="page-heading"><div><p className="eyebrow">WINTER SAFETY OVERVIEW</p><h1>{greeting}, stay prepared.</h1></div><div className="heading-actions"><button className="icon-btn" onClick={onRefresh} aria-label="Refresh weather" title="Refresh weather"><RefreshCw /></button></div></div>
+    <h2 className="sr-only">Weather and preparedness overview</h2>
     <section className="weather-grid">
       <article className={`card hero-weather weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
         <div className="card-head"><div><span>CURRENT WEATHER</span><h3>{weather?.city.name ?? city?.name ?? 'Location not selected'}</h3></div><div className="weather-header-meta"><span className={freshness === 'LIVE' ? 'live-badge' : 'demo-badge muted'} role={loading ? 'status' : undefined}>{!city ? 'CHOOSE LOCATION' : freshness}</span><CurrentWeatherIcon /></div></div>
@@ -516,13 +514,15 @@ function Landing() {
   const navigate = useNavigate()
   return <div className="landing">
     <nav className="landing-nav"><Logo /><div><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">FAQ</a><button className="primary-btn" onClick={() => navigate('/app')}>Open app</button></div></nav>
+    <main>
     <header className="hero">
       <div className="hero-copy"><span className="winter-pill"><CloudSnow /> WINTER SAFETY INTELLIGENCE</span><h1>Winter is unpredictable.<br /><em>Your safety shouldn't be.</em></h1><p>Real-time weather intelligence, practical winter preparedness, and safety guidance — built to help you stay warm, aware, and prepared.</p><div className="hero-actions"><button className="primary-btn" onClick={() => navigate('/app')}>Get Started <ChevronRight /></button><a className="secondary-btn" href="#features">Explore Features</a></div></div>
       <div className="hero-preview"><div className="preview-orbit" /><div className="preview-card"><div className="preview-top"><Logo /><span>ILLUSTRATIVE DEMO</span></div><div className="preview-weather"><CloudSnow /><div><strong>-3°C</strong><span>Illustrative location</span></div></div><div className="preview-risk"><Shield /><div><b>Moderate</b><span>Illustrative educational estimate</span></div></div><div className="preview-chart preview-bars" aria-label="Illustrative temperature chart"><span style={{ height: '34%' }} /><span style={{ height: '58%' }} /><span style={{ height: '48%' }} /><span style={{ height: '72%' }} /><span style={{ height: '62%' }} /><span style={{ height: '82%' }} /><span style={{ height: '92%' }} /></div></div></div>
     </header>
-    <section className="feature-band" id="features"><p>Built for winter readiness</p><div><article><Shield /><h3>Know the risks</h3><span>Transparent weather risk estimates</span></article><article><Check /><h3>Prepare with confidence</h3><span>Actionable safety checklists</span></article><article><Map /><h3>Explore safely</h3><span>Consent-based location tools</span></article><article><MessageCircle /><h3>Get guidance</h3><span>Educational offline safety assistant</span></article></div></section>
+    <section className="feature-band" id="features"><p>Built for winter readiness</p><div><article><Shield /><h2>Know the risks</h2><span>Transparent weather risk estimates</span></article><article><Check /><h2>Prepare with confidence</h2><span>Actionable safety checklists</span></article><article><Map /><h2>Explore safely</h2><span>Consent-based location tools</span></article><article><MessageCircle /><h2>Get guidance</h2><span>Educational offline safety assistant</span></article></div></section>
     <section className="how-section" id="how"><p className="eyebrow">HOW IT WORKS</p><h2>Three steps toward better winter readiness</h2><div><article><b>01</b><h3>Check conditions</h3><p>View live weather and a clearly labeled educational risk estimate.</p></article><article><b>02</b><h3>Prepare essentials</h3><p>Track home, travel, vehicle, and family preparedness tasks.</p></article><article><b>03</b><h3>Practice calmly</h3><p>Use clearly identified simulations to understand response planning.</p></article></div></section>
     <section className="faq" id="faq"><p className="eyebrow">FAQ</p><h2>Transparent by design</h2><details open><summary>Does FrostGuard replace emergency services?</summary><p>No. FrostGuard is an educational preparedness platform. Real emergencies require official local emergency services.</p></details><details><summary>Does it work without an AI API key?</summary><p>Yes. A predefined offline Safety Guide remains available when Gemini is not configured.</p></details><details><summary>Where does weather data come from?</summary><p>Forecasts and geocoding are provided by Open-Meteo. Data availability and accuracy may vary.</p></details></section>
+    </main>
     <footer><Logo /><div><span>Hackstead: Winterfest 2026</span><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo</a><a href="/app">Privacy & safety</a></div><p>Educational use only. Verify conditions through official local sources.</p></footer>
   </div>
 }
@@ -546,6 +546,7 @@ function WeatherPage({ weather, loading, checkedAt, nextRefreshAt, weatherStatus
   const chartData = selectedHours.map(hour => ({ time: hour.time.slice(11, 16), value: metricValue(hour) }))
   const ConditionIcon = weatherIcon(weather?.code ?? 0, weather?.isDay ?? 1)
   return <div><div className="page-heading"><div><p className="eyebrow">WEATHER INTELLIGENCE</p><h1>Local winter conditions</h1></div><div className="heading-actions"><WeatherStatus weather={weather} checkedAt={checkedAt} nextRefreshAt={nextRefreshAt} weatherStatus={weatherStatus} /><button className="secondary-btn" onClick={() => void refreshWeather()} disabled={loading}><RefreshCw /> Refresh weather</button></div></div>
+    <h2 className="sr-only">Current conditions and forecast</h2>
     <article className={`card current-weather-details weather-scene ${weatherSceneClass(weather?.code ?? 0, weather?.isDay ?? 1)}`}>
       <div className="card-head"><div><span>CURRENT CONDITIONS</span><h3>{weather?.city.name ?? 'Location unavailable'}</h3></div><div className="weather-header-meta">{loading && <span className="weather-loading" role="status">Updating weather…</span>}<ConditionIcon /></div></div>
       <div className="temperature"><strong>{convert(weather?.temperature ?? null)}{unit}</strong><div><b>{weather ? weatherLabel(weather.code) : 'Unavailable'}</b><span>Feels like {convert(weather?.apparent ?? null)}{unit}</span></div></div>

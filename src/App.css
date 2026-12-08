@@ -1,3 +1,12 @@
+ .route-enter {
+    animation: route-enter .22s ease-out both
+}
+
+@keyframes route-enter {
+    from { opacity: 0; transform: translateY(8px) }
+    to { opacity: 1; transform: translateY(0) }
+}
+
 button {
     color: inherit
 }
@@ -701,7 +710,7 @@ button {
     color: var(--primary)
 }
 
-.feature-band h3 {
+.feature-band h2 {
     margin: 14px 0 6px
 }
 
@@ -3195,4 +3204,15 @@ button {
     .location-actions button {
         width: 100%
     }
+}
+ .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0
 }

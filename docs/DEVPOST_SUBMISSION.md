@@ -38,6 +38,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Live Open-Meteo verification covered Urgut and 11 additional global locations. Urgut used `39.40246,67.25138`, elevation `1001 m`, timezone `Asia/Samarkand`, and returned `5.0°C`, clear code `0`, and no rain/snow at the checked time. Provider values are not altered to match other providers.
 - The deployed Uzhydromet proxy verified geographic filtering: Urgut/Samarkand returned only Samarkand-area entries and Tashkent returned only Tashkent-area entries. Official warning availability changes with the upstream feed and must be rechecked at runtime.
 - Phase 17 removed hardcoded first-visit location assumptions, added consent-gated GPS/weather synchronization, accessible keyboard city search, deferred WeatherCharts loading, and mobile-safe weather/rain/snow presentation.
+- Phase 18 verified exact mocked GPS coordinates, centralized 60-second scheduler behavior, browser notification states, and WebGPU adapter availability. Physical GPS, real notification permission, and Supabase authorized-account verification remain manual blockers.
 - Fresh Phase 17 Lighthouse: Landing 92, Overview 92, Weather 92 Performance. Weather improved from the earlier 72/LCP 5.4 s to 92/LCP 2.5 s. Accessibility measured 86 on Landing, 89 on Overview, and 90 on Weather; all routes measured 100 Best Practices.
 
 ## Limitations

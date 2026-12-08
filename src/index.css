@@ -10,7 +10,7 @@
     --bg: #f4f8fc;
     --sidebar: #ffffff;
     --card: #ffffff;
-    --primary: #38bdf8;
+    --primary: #1d4ed8;
     --blue: #2563eb;
     --purple: #8b5cf6;
     --success: #22c55e;
@@ -28,7 +28,8 @@
     --card: #101f35;
     --text: #f8fafc;
     --muted: #94a3b8;
-    --border: #22334a
+    --border: #22334a;
+    --primary: #38bdf8
 }
 
 * {
