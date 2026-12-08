@@ -35,6 +35,7 @@
 ## Phase 18 Lighthouse and accessibility
 - Final Phase 18 bundle removed eager Framer Motion and moved Leaflet CSS behind the map route. The external Google Inter font request was removed in favor of the native UI font stack.
 - Sequential Lighthouse runs remain variable: Landing 69 Performance / 93 Accessibility, Overview 90 / 100, and Weather 87 / 96 in this environment. Weather LCP 2.6 s, Overview LCP 2.8 s, and Landing LCP 4.2 s. CLS was 0 or 0.002 and TBT was 0–10 ms.
+- Final font-removed sequential Lighthouse on the exact production bundle: Landing Performance 99 / Accessibility 93 / FCP 1.3 s / LCP 1.3 s / CLS 0 / SI 3.2 s; Overview 93 / 100 / FCP 0.9 s / LCP 0.9 s / CLS 0 / SI 7.2 s; Weather 99 / 96 / FCP 0.9 s / LCP 0.9 s / TBT 10 ms / CLS 0 / SI 3.1 s.
 - Concurrent Lighthouse runs were lower; the report distinguishes single-route sequential runs from network-contended runs.
 
 ## Supabase, authentication, and security

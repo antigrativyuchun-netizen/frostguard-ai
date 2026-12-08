@@ -40,6 +40,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Phase 17 removed hardcoded first-visit location assumptions, added consent-gated GPS/weather synchronization, accessible keyboard city search, deferred WeatherCharts loading, and mobile-safe weather/rain/snow presentation.
 - Phase 18 verified exact mocked GPS coordinates, centralized 60-second scheduler behavior, browser notification states, and WebGPU adapter availability. Physical GPS, real notification permission, and Supabase authorized-account verification remain manual blockers.
 - Phase 18 removed the external font chain and eager route animation dependency. Sequential Lighthouse results were Overview 90 Performance/100 Accessibility, Weather 87/96, and Landing 69/93; scores vary with network conditions and are not guaranteed.
+- Final font-removed production Lighthouse: Landing 99 Performance/93 Accessibility, Overview 93/100, and Weather 99/96. Best Practices 100 and SEO 100 on each route. LCP was 1.3 s for Landing and 0.9 s for Overview/Weather in the final sequential runs.
 - Fresh Phase 17 Lighthouse: Landing 92, Overview 92, Weather 92 Performance. Weather improved from the earlier 72/LCP 5.4 s to 92/LCP 2.5 s. Accessibility measured 86 on Landing, 89 on Overview, and 90 on Weather; all routes measured 100 Best Practices.
 
 ## Limitations
