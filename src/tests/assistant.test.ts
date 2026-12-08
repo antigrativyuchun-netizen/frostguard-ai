@@ -11,6 +11,7 @@ const weather: WeatherData = {
   gust: 18,
   windDirection: 240,
   rain: 0,
+  showers: 0,
   cloudCover: 30,
   isDay: 1,
   precipProbability: 20,

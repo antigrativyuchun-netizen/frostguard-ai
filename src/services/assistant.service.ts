@@ -123,7 +123,7 @@ export async function answerWeatherQuestion(question: string, currentWeather: We
   if (date === 'tomorrow') {
     const tomorrow = weather.daily[1]
     if (!tomorrow) return `A tomorrow forecast is unavailable for ${place}.${source}`
-    return `Tomorrow in ${place}: ${weatherCodeDescription(tomorrow.code)}, high ${tomorrow.max ?? 'unavailable'}°C and low ${tomorrow.min ?? 'unavailable'}°C, precipitation chance ${tomorrow.precipProbability ?? 'unavailable'}%.${source}${freshness}`
+    return `Tomorrow in ${place}: ${weatherCodeDescription(tomorrow.code)}, high ${tomorrow.max ?? 'unavailable'}°C and low ${tomorrow.min ?? 'unavailable'}°C, precipitation chance ${tomorrow.precipProbability ?? 'unavailable'}%, rainfall ${tomorrow.precip ?? 'unavailable'} mm, snowfall ${tomorrow.snowfall ?? 'unavailable'} cm.${source}${freshness}`
   }
   if (date === 'this week' || date === 'next week' || date === '7.day') {
     const forecast = weather.daily.slice(0, 7).map(day => `${day.date}: ${weatherCodeDescription(day.code)}, ${day.min ?? '--'}–${day.max ?? '--'}°C`).join('; ')
@@ -132,7 +132,9 @@ export async function answerWeatherQuestion(question: string, currentWeather: We
   const temperature = weather.temperature == null ? 'unavailable' : `${weather.temperature}°C`
   const feelsLike = weather.apparent == null ? 'unavailable' : `${weather.apparent}°C`
   const wind = weather.wind == null ? 'unavailable' : `${weather.wind} km/h`
-  return `Current conditions in ${place}: ${weatherCodeDescription(weather.code)}, ${temperature}, feels like ${feelsLike}, wind ${wind}, precipitation chance ${weather.precipProbability ?? 'unavailable'}%. Provider data time: ${weather.dataTimestamp ?? new Date(weather.fetchedAt).toISOString()}.${source}${freshness}`
+  const rain = weather.rain == null ? 'unavailable' : `${weather.rain} mm`
+  const snow = weather.snowfall == null ? 'unavailable' : `${weather.snowfall} cm`
+  return `Current conditions in ${place}: ${weatherCodeDescription(weather.code)}, ${temperature}, feels like ${feelsLike}, wind ${wind}, precipitation chance ${weather.precipProbability ?? 'unavailable'}%, rain ${rain}, snowfall ${snow}. Provider data time: ${weather.dataTimestamp ?? new Date(weather.fetchedAt).toISOString()}.${source}${freshness}`
 }
 
 export async function getAssistantStatus(): Promise<'live' | 'offline' | 'unavailable' | 'not-configured' | 'disabled'> {

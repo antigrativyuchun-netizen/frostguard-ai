@@ -6,6 +6,7 @@ export interface City {
   longitude: number
   country?: string
   admin1?: string
+  district?: string
   timezone?: string
 }
 export interface WeatherData {
@@ -17,6 +18,7 @@ export interface WeatherData {
   gust: number | null
   windDirection: number | null
   rain: number | null
+  showers: number | null
   cloudCover: number | null
   isDay: number | null
   precipProbability: number | null
@@ -31,6 +33,8 @@ export interface WeatherData {
     apparent: number | null
     precipProbability: number | null
     precipitation?: number | null
+    rain?: number | null
+    showers?: number | null
     snowfall: number | null
     wind: number | null
     windDirection?: number | null
@@ -44,6 +48,9 @@ export interface WeatherData {
   fetchedAt: number
   dataTimestamp?: string | null
   timezoneOffsetSeconds?: number
+  elevation?: number | null
+  providerLatitude?: number | null
+  providerLongitude?: number | null
   pressure?: number | null
   visibility?: number | null
   uvIndex?: number | null

@@ -50,6 +50,20 @@
 - The English script and matching subtitles are updated for the verified production map and clearly disclose unverified cloud/GPS features.
 - A genuine video has **not yet been recorded**. Use the visible-browser recording steps in [the recording guide](./DEMO_RECORDING_GUIDE.md); do not claim a video exists until reviewed.
 - [The Devpost draft](./DEVPOST_SUBMISSION.md) is prepared but has not been submitted.
+
+## Phase 15 weather accuracy
+- **VERIFIED LIVE:** Live Open-Meteo responses were checked for Urgut, Samarkand, Tashkent, Bukhara, Andijan, London, Seoul, New York, Tokyo, Dubai, Oslo, and Sydney. Provider HTTP status was 200, with 10-day and 240-hour arrays in the shared-request format used by the app.
+- Urgut used provider coordinates `39.40246,67.25138`, elevation `1001 m`, timezone `Asia/Samarkand`, and returned current temperature `5.0°C`, clear code `0`, rain `0`, showers `0`, and snowfall `0`.
+- Samarkand used provider coordinates `39.683655,67.00000`, elevation `714 m`, and returned `5.3°C`.
+- Tashkent returned `-0.8°C` with fog code `45`, while London returned `9.2°C` with overcast code `3`.
+- The app now requests the provider's current-object variables, rain, showers, snow, 10 forecast days, selected-location timezone, provider grid coordinates, and elevation.
+- Hourly precipitation probability is matched to the newest hour at or before the provider current timestamp rather than an exact or accidental array index.
+- WMO code handling now distinguishes drizzle/freezing drizzle, rain/freezing rain, snow/snow grains/snow showers, and 97 thunderstorms. Unknown codes are no longer presented as clear.
+- Missing weather values remain `null`/unavailable. A cached result older than one hour cannot produce a FrostGuard advisory.
+- **IMPLEMENTED:** a deterministic FrostGuard advisory engine for rain, snow, freezing precipitation, wind, cold, and reduced visibility, always labeled as not an official emergency warning.
+- **IMPLEMENTED:** Uzhydromet feed proxy at `/api/official-alerts` for Uzbekistan. It validates feed success and geographic area text, and clearly reports unavailable official alerts rather than inventing warnings.
+- Browser notifications require explicit permission, are deduplicated by alert identifier, and remain separate from emergency-service actions.
+- The fresh 10-day UI and 10-day provider mapping remain browser-verifiable after deployment.
 - ChatGPT and GitHub Copilot assistance is disclosed; no participant contributions are invented.
 
 ## Remaining manual actions

@@ -315,7 +315,7 @@ button {
 
 .weather-grid {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: 2fr 1fr 1fr;
     gap: 16px
 }
 
@@ -752,7 +752,7 @@ button {
 
 .forecast-row {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(10, minmax(82px, 1fr));
     margin-top: 14px
 }
 
@@ -796,6 +796,44 @@ button {
 .forecast-row svg {
     color: var(--primary);
     margin: 12px
+}
+
+.weather-alerts-section {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0
+}
+
+.weather-alerts-section>.card-head {
+    grid-column: 1 / -1
+}
+
+.weather-alert {
+    min-height: 150px
+}
+
+.weather-alert.advisory {
+    border-color: color-mix(in srgb, #f59e0b 45%, var(--border))
+}
+
+.weather-alert.official {
+    border-color: color-mix(in srgb, #ef4444 45%, var(--border))
+}
+
+.alert-severity {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em
+}
+
+.alerts-summary p {
+    color: var(--muted);
+    font-size: 12px
 }
 
 .risk-notice,
@@ -1605,6 +1643,7 @@ button {
     }
 
     .weather-grid,
+    .weather-alerts-section,
     .dashboard-grid,
     .weather-page-grid,
     .checklist-layout,
@@ -2340,7 +2379,7 @@ button {
     }
 
     .forecast-row {
-        grid-template-columns: repeat(7, 82px)
+        grid-template-columns: repeat(10, 82px)
     }
 
     .message p {

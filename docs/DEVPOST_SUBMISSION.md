@@ -35,6 +35,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Release commit `c6aa99c` passed GitHub Actions run `47881686765`; production returned HTTP 200 and served the updated map UI.
 - Latest local checks: 23 unit tests; 38 Chromium/WebKit E2E tests passed and 2 auth tests were skipped due to missing local Supabase test configuration; typecheck/build passed; lint passed with warnings; production dependency audit found 0 vulnerabilities. Browser tests mock weather, geocoding, and facility providers.
 - A fresh Lighthouse audit of the production app recorded Performance **96**, Accessibility 89, Best Practices 100, and SEO 92. Core metrics were FCP/LCP 2.2 s, Speed Index 2.3 s, TBT 0 ms, and CLS 0.004.
+- Live Open-Meteo verification covered Urgut and 11 additional global locations. Urgut used `39.40246,67.25138`, elevation `1001 m`, timezone `Asia/Samarkand`, and returned `5.0°C`, clear code `0`, and no rain/snow at the checked time. Provider values are not altered to match other providers.
 
 ## Limitations
 - Public facility names and data may be incomplete or outdated. Facility availability, shelter status, and route safety are not validated.

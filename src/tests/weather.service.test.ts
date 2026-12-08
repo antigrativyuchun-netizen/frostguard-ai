@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_CITY, fetchWeather, getCachedWeather } from '../services/weather.service'
+import { DEFAULT_CITY, fetchWeather, getCachedWeather, weatherCodeDescription } from '../services/weather.service'
 
 const forecast = {
   current: {
@@ -9,6 +9,7 @@ const forecast = {
     relative_humidity_2m: 70,
     precipitation: 0,
     rain: 0,
+    showers: 0,
     snowfall: 0,
     weather_code: 71,
     wind_speed_10m: 10,
@@ -47,6 +48,9 @@ const forecast = {
   },
   timezone: 'Asia/Tashkent',
   utc_offset_seconds: 18000,
+  latitude: 41.300,
+  longitude: 69.240,
+  elevation: 447,
 }
 
 afterEach(() => {
@@ -55,6 +59,12 @@ afterEach(() => {
 })
 
 describe('Open-Meteo weather service', () => {
+  it.each([
+    [0, 'Clear sky'], [45, 'Fog'], [56, 'Freezing drizzle'], [66, 'Freezing rain'],
+    [77, 'Snow grains'], [85, 'Snow showers'], [97, 'Thunderstorm'], [999, 'Unknown conditions'],
+  ])('maps weather code %s to %s', (code, description) => {
+    expect(weatherCodeDescription(code as number)).toBe(description)
+  })
   it('retains hourly and daily forecast data and keys cached results by location', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(forecast), { status: 200 })))
 
@@ -65,6 +75,7 @@ describe('Open-Meteo weather service', () => {
     expect(weather.precipProbability).toBe(60)
     expect(weather.hourly).toHaveLength(2)
     expect(weather.hourly[1]).toMatchObject({ precipitation: 0.4, windDirection: 240, gust: 18, uvIndex: 1 })
+    expect(weather).toMatchObject({ elevation: 447, providerLatitude: 41.300, providerLongitude: 69.240 })
     expect(weather.daily[0]).toMatchObject({ precip: 2, precipProbability: 70 })
     expect(getCachedWeather(DEFAULT_CITY)).toMatchObject({ cached: true, city: { name: 'Tashkent' } })
     expect(getCachedWeather({ ...DEFAULT_CITY, latitude: 40 })).toBeNull()
