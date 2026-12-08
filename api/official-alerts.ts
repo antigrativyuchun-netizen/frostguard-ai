@@ -15,7 +15,7 @@ function matchesArea(area: string, city: Record<string, unknown>) {
     .filter((value): value is string => typeof value === 'string')
     .map(normalize)
     .map(name => name.replace(/ (viloyati|oblasti|region|province|district)$/u, ''))
-  const normalizedArea = normalize(area)
+  const normalizedArea = normalize(area).replace(/ (oblasti|oblast|область|region|province|district).*$/u, '').replace(/ (предгорные|горные).*$/u, '')
   return names.some(name => {
     const shortName = name.replace(/ (viloyati|oblasti|region|province|district)$/u, '')
     return normalizedArea.includes(shortName) || shortName.includes(normalizedArea)

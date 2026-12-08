@@ -49,7 +49,7 @@ function normalize(value: string) {
 }
 
 function warningMatchesLocation(area: string, city: City) {
-  const areaNormalized = normalize(area)
+  const areaNormalized = normalize(area).replace(/ (oblasti|oblast|область|region|province|district).*$/u, '').replace(/ (предгорные|горные).*$/u, '')
   const locationNames = [city.admin1, city.name, city.district]
     .filter((value): value is string => Boolean(value))
     .map(normalize)
