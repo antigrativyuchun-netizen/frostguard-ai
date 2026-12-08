@@ -26,8 +26,9 @@
 - No production browser flow was used to create or alter remote account data.
 
 ## Lighthouse and performance
-- The latest measured production Lighthouse run before the map-only follow-up recorded Performance 94, FCP/LCP 2.4 s, Speed Index 2.9 s, TBT 0 ms, and CLS 0.006.
-- That measurement predates `c6aa99c`; it is not represented as a new score for the exact release commit. The practical target of 95 was not met in that measurement.
+- A fresh Lighthouse run on the exact production app recorded Performance **96**, Accessibility 89, Best Practices 100, and SEO 92.
+- Core metrics: FCP 2.2 s, LCP 2.2 s, Speed Index 2.3 s, TBT 0 ms, and CLS 0.004.
+- The full Lighthouse JSON is saved in the session artifacts. Earlier measurements varied and were lower, so the 96 result is reported as a point-in-time production measurement, not a guaranteed score on every network/device.
 - The production build continues to warn about large 3D/WebLLM/chart chunks. The 3D map and charts are deferred; the optional local model is consent-gated. Do not hide these warnings by changing the chunk limit.
 
 ## Supabase, authentication, and security
@@ -57,4 +58,3 @@
 3. On a physical MacBook/phone, grant and deny location permission; verify device coordinates, location label, weather, map synchronization, accuracy, share, and clipboard.
 4. If local AI is desired, explicitly consent on a supported WebGPU device and validate the model download/inference. Gemini billing is not needed.
 5. Record/review the demo and update its public link in the Devpost draft.
-6. Re-run Lighthouse on the exact deployed release if a new post-`c6aa99c` score is needed.

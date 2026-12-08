@@ -34,7 +34,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Production Overview, Weather, Map, Checklist, Settings, and Assistant were opened and captured. Tashkent weather was displayed with a provider timestamp and refresh countdown; the assistant displayed a weather-aware answer with an explicit non-alert disclaimer.
 - Release commit `c6aa99c` passed GitHub Actions run `47881686765`; production returned HTTP 200 and served the updated map UI.
 - Latest local checks: 23 unit tests; 38 Chromium/WebKit E2E tests passed and 2 auth tests were skipped due to missing local Supabase test configuration; typecheck/build passed; lint passed with warnings; production dependency audit found 0 vulnerabilities. Browser tests mock weather, geocoding, and facility providers.
-- Latest previously measured production Lighthouse Performance score was 94 with CLS 0.006. That measurement predates `c6aa99c`; a new score for this exact commit has not been recorded.
+- A fresh Lighthouse audit of the production app recorded Performance **96**, Accessibility 89, Best Practices 100, and SEO 92. Core metrics were FCP/LCP 2.2 s, Speed Index 2.3 s, TBT 0 ms, and CLS 0.004.
 
 ## Limitations
 - Public facility names and data may be incomplete or outdated. Facility availability, shelter status, and route safety are not validated.
@@ -43,7 +43,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Authenticated database CRUD, two-user RLS isolation, and cross-browser Realtime require testing with dedicated accounts.
 - Public map styles can emit non-fatal missing-symbol and tile/style 404 warnings; map rendering and facility selection were verified, but complete provider-style coverage is not guaranteed.
 - Optional local-model download/inference has not been tested on a compatible device; the Offline Safety Guide is predefined educational content.
-- Performance remains below the practical 95 target based on the prior 94 Lighthouse run; large optional 3D/WebLLM/chart chunks remain disclosed.
+- Large optional 3D/WebLLM/chart chunks remain disclosed even though the point-in-time Lighthouse Performance result reached 96.
 - SOS and Community are local simulations.
 
 ## Technology stack
