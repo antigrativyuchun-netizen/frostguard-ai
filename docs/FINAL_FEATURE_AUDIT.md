@@ -63,6 +63,7 @@
 - Missing weather values remain `null`/unavailable. A cached result older than one hour cannot produce a FrostGuard advisory.
 - **IMPLEMENTED:** a deterministic FrostGuard advisory engine for rain, snow, freezing precipitation, wind, cold, and reduced visibility, always labeled as not an official emergency warning.
 - **IMPLEMENTED:** Uzhydromet feed proxy at `/api/official-alerts` for Uzbekistan. It validates feed success and geographic area text, and clearly reports unavailable official alerts rather than inventing warnings.
+- **VERIFIED LIVE:** `/api/official-alerts` after deployment returned exactly two Samarkand-area Uzhydromet rain entries for Urgut/Samarkand and exactly two Tashkent-area entries for Tashkent. It no longer returns unrelated Uzbekistan regions.
 - Browser notifications require explicit permission, are deduplicated by alert identifier, and remain separate from emergency-service actions.
 - The fresh 10-day UI and 10-day provider mapping remain browser-verifiable after deployment.
 - ChatGPT and GitHub Copilot assistance is disclosed; no participant contributions are invented.
