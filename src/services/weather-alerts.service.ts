@@ -35,6 +35,9 @@ function normalize(value: string) {
     .replace(/[^a-zа-я0-9]+/gi, ' ')
     .trim()
   return normalized
+    .replace(/самаркандская|самарканд/gi, 'samarkand')
+    .replace(/бухарская|бухара|бухар/gi, 'bukhara')
+    .replace(/ташкентская|ташкент/gi, 'tashkent')
     .replace(/\b(samarqand|samarkand|semerkand)\b/gi, 'samarkand')
     .replace(/\b(buxoro|bukhara)\b/gi, 'bukhara')
     .replace(/\b(toshkent|tashkent)\b/gi, 'tashkent')
