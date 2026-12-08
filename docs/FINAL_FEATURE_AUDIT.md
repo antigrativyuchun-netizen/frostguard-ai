@@ -74,6 +74,8 @@
 - **IMPLEMENTED:** The WeatherCharts module is deferred until the chart enters the viewport, and rain/snow condition animations are driven by WMO weather codes rather than probability.
 - **IMPLEMENTED:** The public landing preview is explicitly labeled “Illustrative Demo” and no longer presents a real-looking city in the decorative preview.
 - **BLOCKED:** Physical GPS permission, authenticated Supabase CRUD/Realtime/RLS, and genuine browser notification permission require manual device/account authorization.
+- Fresh Lighthouse (Phase 17 deployment): Landing Performance 92, Accessibility 86, Best Practices 100, SEO 92. Overview Performance 92, Accessibility 89, Best Practices 100, SEO 92. Weather Performance 92, Accessibility 90, Best Practices 100, SEO 92.
+- Core weather-route metrics: FCP 2.5 s, LCP 2.5 s, TBT 0 ms, CLS 0, Speed Index 4.1 s. This improves the earlier Weather score 72 and LCP 5.4 s, but the 95 Performance target was not reached in this run.
 - ChatGPT and GitHub Copilot assistance is disclosed; no participant contributions are invented.
 
 ## Remaining manual actions
