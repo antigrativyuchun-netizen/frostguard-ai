@@ -27,6 +27,7 @@
 
 ## Lighthouse and performance
 - A fresh Lighthouse run on the exact production app recorded Performance **96**, Accessibility 89, Best Practices 100, and SEO 92.
+- A Phase 15 `/app/weather` Lighthouse sample recorded Performance 72, Accessibility 90, Best Practices 100, and SEO 92; FCP 2.7 s, LCP 5.4 s, TBT 10 ms, Speed Index 5.2 s, and CLS 0. The route result is not claimed as an Overview guarantee. Main measured costs were application JavaScript and the lazy WeatherCharts bundle.
 - Core metrics: FCP 2.2 s, LCP 2.2 s, Speed Index 2.3 s, TBT 0 ms, and CLS 0.004.
 - The full Lighthouse JSON is saved in the session artifacts. Earlier measurements varied and were lower, so the 96 result is reported as a point-in-time production measurement, not a guaranteed score on every network/device.
 - The production build continues to warn about large 3D/WebLLM/chart chunks. The 3D map and charts are deferred; the optional local model is consent-gated. Do not hide these warnings by changing the chunk limit.

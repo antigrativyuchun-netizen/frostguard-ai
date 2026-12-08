@@ -1,7 +1,7 @@
 import type { City, WeatherData } from '../types'
 
-const CACHE_KEY = 'frostguard.weather.v1'
-const CACHE_PREFIX = 'frostguard.weather.v2'
+const CACHE_KEY = 'frostguard.weather.v3'
+const CACHE_PREFIX = 'frostguard.weather.v3'
 export const DEFAULT_CITY: City = { name: 'Tashkent', admin1: 'Tashkent', country: 'Uzbekistan', latitude: 41.2995, longitude: 69.2401, timezone: 'Asia/Tashkent' }
 
 export function weatherCodeDescription(code: number) {
