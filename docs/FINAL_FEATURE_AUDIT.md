@@ -100,3 +100,13 @@
 3. On a physical MacBook/phone, grant and deny location permission; verify device coordinates, location label, weather, map synchronization, accuracy, share, and clipboard.
 4. If local AI is desired, explicitly consent on a supported WebGPU device and validate the model download/inference. Gemini billing is not needed.
 5. Record/review the demo and update its public link in the Devpost draft.
+
+## Phase 19 production recheck (2026-12-09)
+- **VERIFIED LIVE:** Production city search selected London and displayed current Open-Meteo weather, a provider timestamp, hourly details, ten-day outlook, rain/snow fields, and a refresh countdown. A direct Open-Meteo request returned current, hourly, and ten-day forecast data. This does not verify physical GPS.
+- **VERIFIED LIVE:** Production Safety Map displayed 100 public London facility results. Browser inspection found 101 Leaflet marker elements and facility-card content; the extra marker may include the current map position. Provider records are public data and are not an authoritative directory.
+- **BLOCKED:** A live 60-second scheduler recheck could not be established. The integrated browser reported `document.visibilityState === "hidden"` during the timed observation; no scheduled forecast request occurred. The existing browser test uses a mock clock and does not prove two scheduled live requests.
+- **BLOCKED:** The official Supabase dashboard reached its Google sign-in page, but authentication was not completed. No test accounts or remote data were created. Authenticated CRUD, sign-in persistence, two-account RLS, and actual two-browser Realtime remain unverified.
+- **IMPLEMENTED BUT UNVERIFIED:** The optional Qwen2.5 0.5B WebLLM mode remains consent-gated and was not downloaded or run. The public model repository lists 277,996,288 bytes (about 278 MB / 265 MiB), excluding any additional runtime/cache storage. The predefined Safety Guide remains available.
+- **BLOCKED:** Physical GPS, actual browser notification permission, and a genuine demo video require the user's device/foreground browser. The production browser page was hidden during this check, so no recording was made.
+- **VERIFIED:** On local commit `84c3025`, lint completed with existing warnings, typecheck passed, 34 unit tests passed, Chromium/WebKit E2E passed 44 with 4 skips, production build passed, `npm audit --omit=dev` reported zero vulnerabilities, and `git diff --check` passed.
+- **VERIFIED:** GitHub Actions run `48124096648` succeeded for `84c3025`, which was the remote `main` head during the production checks. No runtime fix was warranted; the current documentation updates and reviewed `src/App.tsx` indentation change do not alter production behavior.

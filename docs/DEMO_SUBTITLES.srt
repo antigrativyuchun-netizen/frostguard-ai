@@ -1,23 +1,27 @@
 1
-00:00:00,000 --> 00:00:08,000
-FrostGuard AI helps people prepare for winter with weather context, practical actions, and clear safety limits.
+00:00:00,000 --> 00:00:07,000
+FrostGuard AI brings live weather context and practical winter preparedness into one safety-focused app.
 
 2
-00:00:08,000 --> 00:00:17,000
-The dashboard shows current Open-Meteo conditions for the selected city. This is city-based weather, not proof of physical device GPS.
+00:00:07,000 --> 00:00:16,000
+Here is the Overview for a manually selected city. Current conditions and the educational risk estimate use available weather data.
 
 3
-00:00:17,000 --> 00:00:31,000
-The Safety Map displays public facility results as cards and map markers. Its optional 3D terrain view uses public geographic data; coverage varies. Listings and routes are not guaranteed.
+00:00:16,000 --> 00:00:25,000
+The Weather page shows provider timestamps, hourly conditions, a ten-day outlook, and precipitation details. No official warning is confirmed in this capture.
 
 4
-00:00:31,000 --> 00:00:41,000
-A winter checklist and a predefined offline Safety Guide support practical preparation. Weather answers cite forecast data and are not official alerts.
+00:00:25,000 --> 00:00:36,000
+Public OpenStreetMap results appear as facility cards and map markers. Listings, availability, and directions may be incomplete; this is not an authoritative directory.
 
 5
-00:00:41,000 --> 00:00:50,000
-SOS and Community are simulations only; they never contact emergency services. Authenticated cloud sync and cross-account isolation have not yet been verified.
+00:00:36,000 --> 00:00:45,000
+The checklist and Winter Plan turn preparation into practical steps. They are educational tools, not guarantees of safety.
 
 6
-00:00:50,000 --> 00:00:55,000
-Always follow official local weather alerts and emergency instructions.
+00:00:45,000 --> 00:00:53,000
+The Safety Guide provides educational guidance informed by weather where available. SOS and Community are simulations only; they contact nobody.
+
+7
+00:00:53,000 --> 00:00:59,000
+City selection is not physical GPS, and authenticated cloud sync and Realtime remain unverified. Follow official local alerts and emergency instructions.

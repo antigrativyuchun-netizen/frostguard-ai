@@ -32,9 +32,13 @@ Public facility services can be slow or rate-limited, and public map data is not
 ## Accomplishments
 - Production Safety Map verified with 100 public facility results and a rendered MapLibre 3D view; the Leaflet-to-3D transition was tested in Chromium/WebKit and verified in production without browser page errors.
 - Production Overview, Weather, Map, Checklist, Settings, and Assistant were opened and captured. Tashkent weather was displayed with a provider timestamp and refresh countdown; the assistant displayed a weather-aware answer with an explicit non-alert disclaimer.
-- Release commit `c6aa99c` passed GitHub Actions run `47881686765`; production returned HTTP 200 and served the updated map UI.
-- Latest local checks: 23 unit tests; 38 Chromium/WebKit E2E tests passed and 2 auth tests were skipped due to missing local Supabase test configuration; typecheck/build passed; lint passed with warnings; production dependency audit found 0 vulnerabilities. Browser tests mock weather, geocoding, and facility providers.
-- A fresh Lighthouse audit of the production app recorded Performance **96**, Accessibility 89, Best Practices 100, and SEO 92. Core metrics were FCP/LCP 2.2 s, Speed Index 2.3 s, TBT 0 ms, and CLS 0.004.
+- Current release commit `84c3025` is the remote `main` head. GitHub Actions CI run `48124096648` succeeded.
+- Latest local checks: 34 unit tests passed; 44 Chromium/WebKit E2E tests passed and 4 were skipped (two Supabase-auth cases plus WebKit geolocation and mocked-clock cases); typecheck and production build passed; lint completed with existing warnings; production dependency audit found 0 vulnerabilities. Provider data in E2E tests is mocked.
+- Final sequential Phase 18 Lighthouse measurements on production were Landing **99 Performance / 93 Accessibility**, Overview **93 / 100**, and Weather **99 / 96**; Best Practices and SEO were 100 on all three. FCP/LCP were 1.3 s on Landing and 0.9 s on Overview/Weather; TBT was 0–10 ms and CLS was 0. Scores vary by run and network conditions.
+- A production browser check on 2026-12-09 selected London and showed live Open-Meteo conditions with a provider timestamp, hourly forecast, ten-day outlook, rain/snow fields, and a refresh countdown. A direct Open-Meteo request also returned current, hourly, and ten-day data. This verifies city selection, not physical GPS.
+- The production Safety Map returned 100 public OpenStreetMap/Overpass facilities in London; browser inspection found rendered Leaflet markers and facility cards. Public listings and directions are not authoritative or guaranteed.
+- A live scheduler recheck was not conclusive: the integrated browser reported `document.visibilityState === "hidden"`, so no interval fetch occurred during the observation window. The existing mock test does not prove two real, scheduled requests.
+- The official Supabase Dashboard reached Google sign-in, but no account authentication was completed. No test users or remote records were created. Authenticated CRUD, persistence, two-user RLS isolation, and two-browser Realtime remain unverified.
 - Live Open-Meteo verification covered Urgut and 11 additional global locations. Urgut used `39.40246,67.25138`, elevation `1001 m`, timezone `Asia/Samarkand`, and returned `5.0°C`, clear code `0`, and no rain/snow at the checked time. Provider values are not altered to match other providers.
 - The deployed Uzhydromet proxy verified geographic filtering: Urgut/Samarkand returned only Samarkand-area entries and Tashkent returned only Tashkent-area entries. Official warning availability changes with the upstream feed and must be rechecked at runtime.
 - Phase 17 removed hardcoded first-visit location assumptions, added consent-gated GPS/weather synchronization, accessible keyboard city search, deferred WeatherCharts loading, and mobile-safe weather/rain/snow presentation.
@@ -49,15 +53,15 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Physical GPS has not been tested on a device.
 - Authenticated database CRUD, two-user RLS isolation, and cross-browser Realtime require testing with dedicated accounts.
 - Public map styles can emit non-fatal missing-symbol and tile/style 404 warnings; map rendering and facility selection were verified, but complete provider-style coverage is not guaranteed.
-- Optional local-model download/inference has not been tested on a compatible device; the Offline Safety Guide is predefined educational content.
-- Large optional 3D/WebLLM/chart chunks remain disclosed even though the point-in-time Lighthouse Performance result reached 96.
+- Optional local-model download/inference has not been tested on a compatible device; the Offline Safety Guide is predefined educational content. The Qwen2.5 0.5B model repository is 277,996,288 bytes (about 278 MB / 265 MiB), before any additional browser runtime/cache storage, and must not be downloaded without user consent.
+- Large optional 3D/WebLLM/chart chunks remain disclosed; final sequential Lighthouse Performance scores were 99 on Landing, 93 on Overview, and 99 on Weather.
 - SOS and Community are local simulations.
 
 ## Technology stack
 React, TypeScript, Vite, Supabase, Vercel, Leaflet, MapLibre, OpenStreetMap, Open-Meteo, Vitest, and Playwright.
 
 ## AI assistance disclosure
-ChatGPT and GitHub Copilot were used as development assistants for planning, code changes, debugging, test execution, and documentation. No unverified participant contributions are claimed.
+ChatGPT and GitHub Copilot were used as development assistants for planning, code changes, debugging, test execution, and documentation. The optional third-party Qwen model is an application dependency, not a verified development contributor; it was not downloaded or used during this verification. Open-Meteo and OpenStreetMap/Overpass provide third-party data. No unverified participant contributions are claimed.
 
 ## Links
 - GitHub: https://github.com/antigrativyuchun-netizen/frostguard-ai
