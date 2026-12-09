@@ -219,6 +219,7 @@ test('assistant shows predefined offline guidance', async ({ page }) => {
   await page.goto('/app/assistant')
   await page.getByRole('textbox', { name: 'Safety question' }).fill('What should I include in a winter emergency kit?')
   await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('Predefined Safety Guide (not generative AI):')).toBeVisible()
   await expect(page.getByText(/emergency kit/i).last()).toBeVisible()
   await expect(page.getByText(/predefined guidance|service unavailable/i)).toBeVisible()
 })

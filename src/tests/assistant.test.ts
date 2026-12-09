@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { answerWeatherQuestion, offlineAnswer } from '../services/assistant.service'
+import { answerWeatherQuestion, completeLocalResponse, offlineAnswer, predefinedSafetyAnswer } from '../services/assistant.service'
 import type { WeatherData } from '../types'
 
 const weather: WeatherData = {
@@ -39,6 +39,30 @@ afterEach(() => {
 describe('offline safety guide', () => {
   it('provides kit guidance', () => {
     expect(offlineAnswer('What should I include in a winter kit?')).toContain('emergency kit')
+  })
+  it('keeps predefined safety guidance separate from generative answers', () => {
+    expect(predefinedSafetyAnswer('How should I prepare for a winter storm at home?'))
+      .toContain('safe heat source')
+    expect(predefinedSafetyAnswer('Explain how WebGPU works')).toBeNull()
+  })
+
+  describe('local assistant response validation', () => {
+    it('accepts a complete response that ended normally', () => {
+      expect(completeLocalResponse('Keep warm and check official forecasts.', 'stop'))
+        .toBe('Keep warm and check official forecasts.')
+    })
+
+    it('rejects responses truncated by the model token limit', () => {
+      expect(() => completeLocalResponse('Practice this plan with', 'length'))
+        .toThrow('reached its response limit before finishing')
+    })
+
+    it('rejects incomplete or empty model responses', () => {
+      expect(() => completeLocalResponse('Practice this plan with', 'stop'))
+        .toThrow('appears incomplete')
+      expect(() => completeLocalResponse('  ', 'stop'))
+        .toThrow('returned no response')
+    })
   })
   it('provides a safe fallback', () => {
     expect(offlineAnswer('unknown')).toContain('official weather updates')

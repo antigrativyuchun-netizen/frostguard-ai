@@ -1,27 +1,27 @@
 1
 00:00:00,000 --> 00:00:07,000
-FrostGuard AI brings live weather context and practical winter preparedness into one safety-focused app.
+FrostGuard brings winter-weather context and practical preparedness tools into one safety-focused app.
 
 2
-00:00:07,000 --> 00:00:16,000
-Here is the Overview for a manually selected city. Current conditions and the educational risk estimate use available weather data.
+00:00:07,000 --> 00:00:15,000
+This Overview uses London, selected from city search; it is not device GPS. The risk score is an educational estimate.
 
 3
-00:00:16,000 --> 00:00:25,000
-The Weather page shows provider timestamps, hourly conditions, a ten-day outlook, and precipitation details. No official warning is confirmed in this capture.
+00:00:15,000 --> 00:00:26,000
+Open-Meteo provides current conditions, hourly details, and a ten-day outlook. A foreground production test observed two scheduled requests 60 seconds apart; the provider timestamp stayed unchanged. No official warning is confirmed here.
 
 4
-00:00:25,000 --> 00:00:36,000
-Public OpenStreetMap results appear as facility cards and map markers. Listings, availability, and directions may be incomplete; this is not an authoritative directory.
+00:00:26,000 --> 00:00:36,000
+The map displays public OpenStreetMap facility results. Listings, availability, and directions may be incomplete; this is not an authoritative directory.
 
 5
 00:00:36,000 --> 00:00:45,000
-The checklist and Winter Plan turn preparation into practical steps. They are educational tools, not guarantees of safety.
+The checklist starts with Prepare warm clothing, and the Winter Plan offers rules-based steps. Neither guarantees safety.
 
 6
 00:00:45,000 --> 00:00:53,000
-The Safety Guide provides educational guidance informed by weather where available. SOS and Community are simulations only; they contact nobody.
+Weather questions use forecast data; safety instructions use the predefined guide. Local AI remains experimental. SOS and Community are simulations only.
 
 7
 00:00:53,000 --> 00:00:59,000
-City selection is not physical GPS, and authenticated cloud sync and Realtime remain unverified. Follow official local alerts and emergency instructions.
+GPS and cloud Realtime remain unverified. Development assistance from ChatGPT and GitHub Copilot is disclosed in the submission.

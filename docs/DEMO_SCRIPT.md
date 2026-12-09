@@ -1,32 +1,33 @@
 # FrostGuard AI Demo Script
 
-Target length: approximately 59 seconds. This script reflects production features verified through commit `84c3025`. Use only the visible flows described; do not claim physical GPS or cloud verification.
+Target length: approximately 59 seconds. This is an editorial draft under the user's requested three-minute maximum; official Hackstead: Winterfest 2026 video rules were not located. Use only visible, verified production flows; do not claim physical GPS or cloud verification.
 
 ## 0:00–0:07 — Introduction
-"FrostGuard AI brings live weather context and practical winter preparedness into one safety-focused app."
+"FrostGuard brings winter-weather context and practical preparedness tools into one safety-focused app."
 
-## 0:07–0:16 — Overview
-"Here is the Overview for a manually selected city. Current conditions and the educational risk estimate use available weather data."
+## 0:07–0:15 — Overview
+"This Overview uses London, selected from city search; it is not device GPS. The risk score is an educational estimate."
 
-## 0:16–0:25 — Weather
-"The Weather page shows provider timestamps, hourly conditions, a ten-day outlook, and precipitation details. No official warning is confirmed in this capture."
+## 0:15–0:26 — Weather
+"Open-Meteo provides current conditions, hourly details, and a ten-day outlook. A foreground production test observed two scheduled requests 60 seconds apart; the provider timestamp stayed unchanged. No official warning is confirmed here."
 
-## 0:25–0:36 — Safety Map
-"Public OpenStreetMap results appear as facility cards and map markers. Listings, availability, and directions may be incomplete; this is not an authoritative directory."
+## 0:26–0:36 — Safety Map
+"The map displays public OpenStreetMap facility results. Listings, availability, and directions may be incomplete; this is not an authoritative directory."
 
 ## 0:36–0:45 — Preparedness
-"The checklist and Winter Plan turn preparation into practical steps. They are educational tools, not guarantees of safety."
+"The checklist starts with Prepare warm clothing, and the Winter Plan offers rules-based steps. Neither guarantees safety."
 
 ## 0:45–0:53 — Guidance and simulations
-"The Safety Guide provides educational guidance informed by weather where available. SOS and Community are simulations only; they contact nobody."
+"Weather questions use forecast data; safety instructions use the predefined guide. Local AI remains experimental. SOS and Community are simulations only."
 
-## 0:53–0:59 — Limitations
-"City selection is not physical GPS, and authenticated cloud sync and Realtime remain unverified. Follow official local alerts and emergency instructions."
+## 0:53–0:59 — Limitations and disclosure
+"GPS and cloud Realtime remain unverified. Development assistance from ChatGPT and GitHub Copilot is disclosed in the submission."
 
 ## Recording notes
 - Follow [the recording guide](./DEMO_RECORDING_GUIDE.md) and use [the matching subtitles](./DEMO_SUBTITLES.srt).
 - Do not sign in, expose private data, or trigger real-world services.
 - Use a manually selected city; do not describe it as physical GPS.
 - Show 3D only if it renders successfully in the recording; terrain and building coverage vary by location.
-- Do not claim authenticated CRUD, RLS isolation, two-browser Realtime, or a live 60-second refresh test.
-- Do not present optional local-model output as reliable: its tested answer was incomplete and low quality.
+- Do not claim authenticated CRUD, RLS isolation, or two-browser Realtime.
+- The two-minute foreground production check observed two real scheduled weather requests 60 seconds apart; a sub-minute demo cannot show the full interval.
+- Do not present optional local-model output as reliable: its previously tested answer was incomplete and low quality, and the Phase 20 response guard has not yet been retested live.

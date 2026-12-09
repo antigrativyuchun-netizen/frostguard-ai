@@ -9,7 +9,7 @@ import type { City, Theme, Unit, WeatherData } from './types'
 import { searchCities, weatherCodeDescription } from './services/weather.service'
 import { assessWinterRisk } from './utils/risk-engine'
 import { clearCurrentStorageScope, KEYS, loadJson, saveJson } from './utils/storage'
-import { answerWeatherQuestion, askAssistant, askLocalAssistant, getAssistantStatus, initializeLocalAssistant, isLocalAssistantReady, LOCAL_MODEL_ID, offlineAnswer, type ChatMessage } from './services/assistant.service'
+import { answerWeatherQuestion, askAssistant, askLocalAssistant, getAssistantStatus, initializeLocalAssistant, isLocalAssistantReady, LOCAL_MODEL_ID, offlineAnswer, predefinedSafetyAnswer, type ChatMessage } from './services/assistant.service'
 import { fetchOfficialUzbekistanAlerts, generateWeatherAdvisories, type OfficialWeatherAlert, type WeatherAdvisory } from './services/weather-alerts.service'
 import { useSupabaseSync } from './hooks/useSupabaseSync'
 import { useLocationContext } from './hooks/useLocation'
@@ -826,10 +826,13 @@ function AssistantPage() {
     setLoading(true)
     try {
       const currentWeatherAnswer = await answerWeatherQuestion(clean, weather)
+      const predefinedGuideAnswer = currentWeatherAnswer ? null : predefinedSafetyAnswer(clean)
       let response: { content: string; mode: 'weather' | 'offline' | 'local' | 'live' | 'not-configured' | 'disabled' | 'unavailable' } = currentWeatherAnswer
         ? { content: currentWeatherAnswer, mode: 'weather' as const }
-        : { content: '', mode: 'offline' as const }
-      if (!currentWeatherAnswer && useLocalModel && localModelReady) {
+        : predefinedGuideAnswer
+          ? { content: `Predefined Safety Guide (not generative AI):\n\n${predefinedGuideAnswer}`, mode: 'offline' as const }
+          : { content: '', mode: 'offline' as const }
+      if (!currentWeatherAnswer && !predefinedGuideAnswer && useLocalModel && localModelReady) {
         try {
           response = { content: await askLocalAssistant(next), mode: 'local' }
         } catch (error) {
@@ -838,10 +841,10 @@ function AssistantPage() {
           setStatus('Local model unavailable')
           response = { content: `The local model could not respond; predefined Safety Guide guidance is shown instead.\n\n${offlineAnswer(clean)}`, mode: 'offline' }
         }
-      } else if (!currentWeatherAnswer && allowOptionalAi && status === 'Live Gemini') {
+      } else if (!currentWeatherAnswer && !predefinedGuideAnswer && allowOptionalAi && status === 'Live Gemini') {
         const result = await askAssistant(next)
         response = { content: result.content, mode: result.mode }
-      } else if (!currentWeatherAnswer) {
+      } else if (!currentWeatherAnswer && !predefinedGuideAnswer) {
         response = { content: offlineAnswer(clean), mode: 'offline' }
       }
       setMessages([...next, { role: 'assistant', content: response.content }])
@@ -850,7 +853,7 @@ function AssistantPage() {
       else if (response.mode === 'not-configured') setStatus('AI not configured')
       else if (response.mode === 'disabled') setStatus('AI disabled')
       else if (response.mode === 'unavailable') setStatus('Service unavailable')
-      else if (!useLocalModel || currentWeatherAnswer) setStatus('Offline Safety Guide')
+      else if (!useLocalModel || currentWeatherAnswer || predefinedGuideAnswer) setStatus('Offline Safety Guide')
     } catch (error) {
       setMessages([...next, { role: 'assistant', content: error instanceof Error ? `I couldn't answer that right now: ${error.message}` : 'I could not answer that right now.' }])
       setStatus('Service unavailable')

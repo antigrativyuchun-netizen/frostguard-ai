@@ -5,6 +5,7 @@ import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm'
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
 export const LOCAL_MODEL_ID = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC'
+const LOCAL_RESPONSE_MAX_TOKENS = 320
 
 const answers: [RegExp, string][] = [
   [/emergency|life.?threat|unconscious|can't breathe|chest pain/i, 'If this is a life-threatening emergency, contact official local emergency services now. This assistant cannot dispatch help or provide rescue confirmation.'],
@@ -14,8 +15,12 @@ const answers: [RegExp, string][] = [
   [/vulnerable|family|neighbor/i, 'Arrange regular check-ins, confirm medication and heating needs, and agree on a safe place or support plan for severe weather. Respect individual preferences and avoid exposing anyone to risk.'],
 ]
 export function offlineAnswer(question: string) {
-  return answers.find(([pattern]) => pattern.test(question))?.[1]
+  return predefinedSafetyAnswer(question)
     ?? 'Prepare in advance: monitor official weather updates, dress in warm layers, keep charged devices and essential supplies ready, and avoid unnecessary travel when conditions are hazardous.'
+}
+
+export function predefinedSafetyAnswer(question: string): string | null {
+  return answers.find(([pattern]) => pattern.test(question))?.[1] ?? null
 }
 
 let localEngine: WebWorkerMLCEngine | null = null
@@ -23,6 +28,27 @@ let localEnginePromise: Promise<WebWorkerMLCEngine> | null = null
 
 export function isLocalAssistantReady() {
   return localEngine !== null
+}
+
+export function completeLocalResponse(content: unknown, finishReason: string | null | undefined) {
+  if (finishReason === 'length') {
+    throw new Error('The local model reached its response limit before finishing. The predefined Safety Guide is available instead.')
+  }
+  if (finishReason === 'abort') {
+    throw new Error('The local model response was interrupted. The predefined Safety Guide is available instead.')
+  }
+  if (finishReason && finishReason !== 'stop') {
+    throw new Error(`The local model ended with unsupported reason "${finishReason}". The predefined Safety Guide is available instead.`)
+  }
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new Error('The local model returned no response.')
+  }
+
+  const answer = content.trim()
+  if (!/[.!?]["'”’)\]]*$/.test(answer)) {
+    throw new Error('The local model response appears incomplete. The predefined Safety Guide is available instead.')
+  }
+  return answer
 }
 
 export async function initializeLocalAssistant(onProgress: (progress: number, text: string) => void) {
@@ -58,16 +84,15 @@ export async function askLocalAssistant(messages: ChatMessage[]) {
     messages: [
       {
         role: 'system',
-        content: 'You are an educational winter preparedness guide. Give concise, practical, non-alarmist guidance. Never claim to dispatch help, predict emergencies with certainty, or guarantee safety. For current weather, use only facts explicitly provided in the user message; if weather data is absent, say so and direct the user to official local forecasts. Encourage official emergency services for life-threatening situations.',
+        content: 'You are an educational winter preparedness guide, not an emergency service. Answer only what the user asked, in at most 3 short bullets and about 80 words unless they request a specific number of items; if they do, provide exactly that number. Use conservative, practical, non-alarmist guidance. Do not invent current weather, official warnings, events, or guarantees. For weather, use only facts explicitly provided in the user message; if data is absent, say so and refer to an official local forecast. For a life-threatening emergency, direct the user to official local emergency services. Finish every sentence and stop without adding unrelated advice.',
       },
       ...messages.slice(-8),
     ],
-    temperature: 0.3,
-    max_tokens: 240,
+    temperature: 0.2,
+    max_tokens: LOCAL_RESPONSE_MAX_TOKENS,
   })
-  const content = response.choices[0]?.message.content
-  if (typeof content !== 'string' || !content.trim()) throw new Error('The local model returned no response.')
-  return content.trim()
+  const choice = response.choices[0]
+  return completeLocalResponse(choice?.message.content, choice?.finish_reason)
 }
 
 export async function answerWeatherQuestion(question: string, currentWeather: WeatherData | null): Promise<string | null> {
