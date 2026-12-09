@@ -1,21 +1,21 @@
 # FrostGuard AI Final Feature Audit
 
 ## Release status
-- Production: https://frostguard-ai.vercel.app (HTTP 200).
+- Production: https://frostguard-ai.vercel.app (HTTP 200 after the Phase 20 push).
 - Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Release commit: `c6aa99c7c33d582470fbed388223a5ab278b29a3`.
-- GitHub Actions CI for that commit passed: run `47881686765`.
-- Production served the updated bundle `index-DUfCObAF.js`. The live map exposed the new 3D transition state and the honest “Unnamed facility” fallback.
+- Phase 20 commit `93879b8747a09bb545fd444f5e119cf107ece61a` was pushed to `main`; GitHub Actions run `48292827695` passed.
+- After the push, Vercel returned HTTP 200 and served `index-wWWDItC-.js`, which contains the Phase 20 incomplete-response fallback and predefined-guide label. Vercel's exact source SHA was not independently exposed.
+- The live map previously exposed the 3D transition state and the honest “Unnamed facility” fallback.
 - The repo's `docs/screenshots/` still contains automated local captures with mocked providers. Genuine production screenshots from this audit are saved separately in the Copilot session artifacts.
 
 ## Final automated checks
-- `npm run lint`: passed with existing React/React Hooks warnings.
+- `npm run lint`: passed with 29 existing React/React Hooks warnings.
 - `npm run typecheck`: passed.
-- `npm run test`: 23 tests passed.
-- `npm run test:e2e -- --project=chromium --project=webkit`: 38 passed, 2 auth cases skipped because local Supabase test credentials/configuration are unavailable.
+- `npm run test`: 38 tests passed.
+- `npm run test:e2e -- --project=chromium --project=webkit`: 44 passed, 4 skipped (Supabase auth/config in both projects and WebKit GPS/mock-clock cases).
 - `npm run build`: passed. Vite still warns about large optional chunks; MapLibre and charts are lazy-loaded, while WebLLM assets are deferred until explicit user consent.
 - `npm audit --omit=dev`: 0 production vulnerabilities.
-- E2E weather, geocoding, and facility services are mocked. These results are not live-provider tests.
+- `git diff --check`: passed. E2E weather, geocoding, and facility services are mocked; these results are not live-provider tests.
 
 ## Production browser verification
 - Overview and Weather routes rendered the production Tashkent conditions, including a `LIVE` indicator, weather timestamp, next-refresh countdown, and forecast content. A captured assistant response used Open-Meteo forecast data and explicitly stated that it was not an official alert.
