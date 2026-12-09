@@ -29,4 +29,4 @@ Target length: approximately 59 seconds. This script reflects production feature
 - Use a manually selected city; do not describe it as physical GPS.
 - Show 3D only if it renders successfully in the recording; terrain and building coverage vary by location.
 - Do not claim authenticated CRUD, RLS isolation, two-browser Realtime, or a live 60-second refresh test.
-- Do not show the optional local model as initialized; it was not downloaded or tested.
+- Do not present optional local-model output as reliable: its tested answer was incomplete and low quality.

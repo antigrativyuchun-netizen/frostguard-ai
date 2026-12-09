@@ -36,6 +36,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Latest local checks: 34 unit tests passed; 44 Chromium/WebKit E2E tests passed and 4 were skipped (two Supabase-auth cases plus WebKit geolocation and mocked-clock cases); typecheck and production build passed; lint completed with existing warnings; production dependency audit found 0 vulnerabilities. Provider data in E2E tests is mocked.
 - Final sequential Phase 18 Lighthouse measurements on production were Landing **99 Performance / 93 Accessibility**, Overview **93 / 100**, and Weather **99 / 96**; Best Practices and SEO were 100 on all three. FCP/LCP were 1.3 s on Landing and 0.9 s on Overview/Weather; TBT was 0–10 ms and CLS was 0. Scores vary by run and network conditions.
 - A production browser check on 2026-12-09 selected London and showed live Open-Meteo conditions with a provider timestamp, hourly forecast, ten-day outlook, rain/snow fields, and a refresh countdown. A direct Open-Meteo request also returned current, hourly, and ten-day data. This verifies city selection, not physical GPS.
+- After explicit consent, the optional Qwen2.5 0.5B model downloaded and initialized in the production browser using WebGPU. A general prompt returned generated text, but the answer exceeded the requested number of steps, included a dubious detail, and ended mid-sentence. Treat local generation as experimental, not safety advice. A separate London weather question made live Open-Meteo geocoding and forecast requests and returned a provider timestamp; weather questions use the data path rather than local generation.
 - The production Safety Map returned 100 public OpenStreetMap/Overpass facilities in London; browser inspection found rendered Leaflet markers and facility cards. Public listings and directions are not authoritative or guaranteed.
 - A live scheduler recheck was not conclusive: the integrated browser reported `document.visibilityState === "hidden"`, so no interval fetch occurred during the observation window. The existing mock test does not prove two real, scheduled requests.
 - The official Supabase Dashboard reached Google sign-in, but no account authentication was completed. No test users or remote records were created. Authenticated CRUD, persistence, two-user RLS isolation, and two-browser Realtime remain unverified.
@@ -53,7 +54,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 - Physical GPS has not been tested on a device.
 - Authenticated database CRUD, two-user RLS isolation, and cross-browser Realtime require testing with dedicated accounts.
 - Public map styles can emit non-fatal missing-symbol and tile/style 404 warnings; map rendering and facility selection were verified, but complete provider-style coverage is not guaranteed.
-- Optional local-model download/inference has not been tested on a compatible device; the Offline Safety Guide is predefined educational content. The Qwen2.5 0.5B model repository is 277,996,288 bytes (about 278 MB / 265 MiB), before any additional browser runtime/cache storage, and must not be downloaded without user consent.
+- Optional local-model initialization and one inference were tested after consent in a WebGPU browser. The generated general answer was incomplete and low quality, so the predefined Offline Safety Guide remains the dependable fallback. The Qwen2.5 0.5B model repository is 277,996,288 bytes (about 278 MB / 265 MiB), before any additional browser runtime/cache storage.
 - Large optional 3D/WebLLM/chart chunks remain disclosed; final sequential Lighthouse Performance scores were 99 on Landing, 93 on Overview, and 99 on Weather.
 - SOS and Community are local simulations.
 
@@ -61,7 +62,7 @@ Public facility services can be slow or rate-limited, and public map data is not
 React, TypeScript, Vite, Supabase, Vercel, Leaflet, MapLibre, OpenStreetMap, Open-Meteo, Vitest, and Playwright.
 
 ## AI assistance disclosure
-ChatGPT and GitHub Copilot were used as development assistants for planning, code changes, debugging, test execution, and documentation. The optional third-party Qwen model is an application dependency, not a verified development contributor; it was not downloaded or used during this verification. Open-Meteo and OpenStreetMap/Overpass provide third-party data. No unverified participant contributions are claimed.
+ChatGPT and GitHub Copilot were used as development assistants for planning, code changes, debugging, test execution, and documentation. The optional third-party Qwen model was downloaded and tested in-browser after explicit user consent; its generated answer was incomplete and is not treated as verified safety guidance. Open-Meteo and OpenStreetMap/Overpass provide third-party data. No unverified participant contributions are claimed.
 
 ## Links
 - GitHub: https://github.com/antigrativyuchun-netizen/frostguard-ai
