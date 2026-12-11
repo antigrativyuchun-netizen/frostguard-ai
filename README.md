@@ -85,6 +85,8 @@ The browser suite uses mocked provider responses for deterministic tests. Mocked
 
 The current verification ledger is [docs/FINAL_FEATURE_AUDIT.md](./docs/FINAL_FEATURE_AUDIT.md). Physical GPS, real browser notifications, authenticated Supabase CRUD/Realtime/RLS, and a genuine demo recording remain manual or blocked where noted.
 
+The final release commit is `211ef6cf4a80f4175da6ced8523879ffc65653fe`. GitHub Actions run `48724030008` passed, and Vercel served the updated production bundle.
+
 ## Links
 
 - Production: https://frostguard-ai.vercel.app

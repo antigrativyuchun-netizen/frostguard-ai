@@ -1,10 +1,10 @@
 # FrostGuard AI Final Feature Audit
 
 ## Release status
-- Production: https://frostguard-ai.vercel.app (HTTP 200 after the Phase 20 push).
+- Production: https://frostguard-ai.vercel.app (HTTP 200 after the Phase 21 release).
 - Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Phase 20 commit `93879b8747a09bb545fd444f5e119cf107ece61a` was pushed to `main`; GitHub Actions run `48292827695` passed.
-- After the push, Vercel returned HTTP 200 and served `index-wWWDItC-.js`, which contains the Phase 20 incomplete-response fallback and predefined-guide label. Vercel's exact source SHA was not independently exposed.
+- Final Phase 21 commit `211ef6cf4a80f4175da6ced8523879ffc65653fe` was pushed to `main`; GitHub Actions run `48724030008` passed.
+- After the push, Vercel returned HTTP 200 and served `index-B8uwxh3D.js`. Vercel's exact source SHA was not independently exposed; the live bundle timestamp matched the push and the deployed responsive matrix passed.
 - The live map previously exposed the 3D transition state and the honest “Unnamed facility” fallback.
 - The repo's `docs/screenshots/` still contains automated local captures with mocked providers. Genuine production screenshots from this audit are saved separately in the Copilot session artifacts.
 
@@ -15,7 +15,7 @@
 - **VERIFIED LIVE:** A direct Open-Meteo London request returned current conditions, 240 hourly records, and 10 daily records. The production facility endpoint returned 100 public facility records across hospital, clinic, pharmacy, fire-station, and police categories.
 - **VERIFIED LIVE:** Sequential Lighthouse on 2026-12-11 measured Landing **100 Performance / 93 Accessibility / 100 Best Practices / 100 SEO**, Overview **100 / 100 / 100 / 100**, and Weather **100 / 96 / 100 / 100**. FCP/LCP were 0.912 s for Landing, 0.925 s for Overview, and 0.932 s for Weather; TBT was 0–2.5 ms and CLS was 0.
 - **VERIFIED WITH AUTOMATED TESTS:** The responsive matrix now checks 50 combinations across `/app`, `/app/weather`, `/app/map`, `/app/plan`, and `/app/community` at 320, 375, 390, 430, 768, 820, 1024, 1280, 1440, and 1920 pixels. The previously reproducible Weather, Map, Community, and 320px Plan overflow failures were fixed and the Chromium regression test passes.
-- **VERIFIED LIVE:** Genuine production screenshots were captured for landing, desktop/tablet/mobile Overview, Weather, 2D map, 3D map, Checklist, Winter Plan, Assistant, and Settings. They are stored outside the repository in the Phase 21 session artifacts and are not the mocked repository screenshots.
+- **VERIFIED LIVE:** Genuine production screenshots were captured for landing, desktop/tablet/mobile Overview, Weather, 2D map, 3D map, Checklist, Winter Plan, Assistant, and Settings. The final responsive captures are in `/Users/mirzobek/.copilot/session-state/42a71d5f-5d22-48ef-b369-926dd6bbd90e/files/phase21-production-final`; they are outside the repository and are not the mocked repository screenshots.
 - **IMPLEMENTED:** The previous 59-second demo was replaced with an approximately four-minute English script, matching subtitles, shot sequence, macOS recording instructions, and an honest limitations section.
 - **IMPLEMENTED:** README, AI disclosure, privacy, safety, Devpost draft, and submission checklist now describe the current repository and verification state without old test-count or commit claims.
 - **BLOCKED:** No genuine 3–5 minute demo video exists because no visible production browser/page was available for recording.

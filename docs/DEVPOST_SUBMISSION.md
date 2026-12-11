@@ -56,7 +56,7 @@ The app uses a centralized location/weather context, cached provider responses, 
 - The public Safety Map rendered 100 facility results and working 2D/3D controls during production checks.
 - Automated validation currently passes 38 unit tests and 44 Chromium/WebKit browser tests, with 4 documented skips.
 - The production build, typecheck, lint, dependency audit, and diff check pass.
-- GitHub Actions passed for the application release.
+- GitHub Actions run `48724030008` passed for release commit `211ef6cf4a80f4175da6ced8523879ffc65653fe`; Vercel returned HTTP 200 with the updated bundle.
 - The app keeps guest mode usable and labels all SOS/community actions as simulations.
 - A fresh production Lighthouse run measured 100 Performance on Landing, Overview, and Weather; Accessibility measured 93, 100, and 96 respectively; Best Practices and SEO were 100.
 - Production routes and live Open-Meteo/facility APIs were checked, and a 50-case responsive matrix passed.
