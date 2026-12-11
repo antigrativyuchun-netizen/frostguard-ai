@@ -308,11 +308,38 @@ test('PWA manifest and application shell metadata are available', async ({ page 
 })
 
 test('responsive widths avoid horizontal overflow', async ({ page }) => {
-  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/app')
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1)
+  test.setTimeout(60_000)
+  const routes = ['/app', '/app/weather', '/app/map', '/app/plan', '/app/community']
+  for (const route of routes) {
+    for (const width of [320, 375, 390, 430, 768, 820, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(route, { waitUntil: 'domcontentloaded' })
+      await page.waitForTimeout(50)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      const offenders = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('body *, .hourly-forecast-card, .forecast-row')]
+          .map(element => ({
+            tag: element.tagName,
+            className: element.className,
+            text: element.textContent?.trim().slice(0, 36),
+            right: element.getBoundingClientRect().right,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+          }))
+          .filter(item => item.scrollWidth > item.clientWidth + 1)
+          .sort((a, b) => b.right - a.right)
+          .slice(0, 5),
+      )
+      const layout = await page.evaluate(() => {
+        const card = document.querySelector<HTMLElement>('.hourly-forecast-card')
+        const row = card?.querySelector<HTMLElement>('.forecast-row')
+        return {
+          card: card && { left: card.getBoundingClientRect().left, right: card.getBoundingClientRect().right, width: card.getBoundingClientRect().width, scrollWidth: card.scrollWidth },
+          row: row && { left: row.getBoundingClientRect().left, right: row.getBoundingClientRect().right, width: row.getBoundingClientRect().width, scrollWidth: row.scrollWidth },
+        }
+      })
+      expect(overflow, `horizontal overflow at ${width}px on ${route}: ${JSON.stringify({ offenders, layout })}`).toBeLessThanOrEqual(1)
+    }
   }
 })
 

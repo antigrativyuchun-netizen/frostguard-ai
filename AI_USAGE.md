@@ -1,10 +1,16 @@
 # AI Assistance Disclosure
 
-AI tools assisted with planning, React/TypeScript implementation, documentation, and test drafting.
+ChatGPT and GitHub Copilot assisted with project planning, React/TypeScript implementation, debugging, test drafting, validation, documentation, and hackathon preparation.
 
-The participant should review and test all generated code and external claims before submission or publication.
+The participant must review and verify every generated change and confirm all personal contribution or learning statements before submission. AI assistance did not independently verify live integrations or invent participant accomplishments.
 
-The Gemini integration is optional. Without a key or with an unavailable service, the UI uses predefined offline safety guidance and clearly labels it as not a live AI model.
+## Application AI
 
-In this implementation pass, AI assistance contributed code transformation, audit drafting, test setup, and documentation support. It did not independently verify or invent participant accomplishments.
-Live Gemini credentials and deployment infrastructure were not available, so live Gemini behavior remains unverified.
+- The predefined Safety Guide is deterministic educational guidance; it is not a generative model.
+- Weather questions use actual Open-Meteo data rather than generated weather facts.
+- Optional local inference uses WebLLM and `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`, an Apache-2.0 licensed model.
+- Local model downloads require explicit consent and compatible WebGPU hardware.
+- The model is experimental. Incomplete or interrupted output falls back to labeled predefined guidance.
+- Gemini is optional, server-side, disabled by default, and not required for the core assistant.
+
+No paid AI service is required.

@@ -121,6 +121,24 @@ button {
     grid-template-columns: 238px 1fr
 }
 
+.app-shell>main,
+.content,
+.route-enter,
+.plan-layout>*,
+.weather-page-grid>*,
+.map-layout>*,
+.community-layout>* {
+    min-width: 0
+}
+
+.app-shell>main {
+    overflow-x: hidden
+}
+
+.weather-page-grid>.card {
+    overflow: hidden
+}
+
 .sidebar {
     position: sticky;
     top: 0;
@@ -792,7 +810,21 @@ button {
 .forecast-row {
     display: grid;
     grid-template-columns: repeat(10, minmax(82px, 1fr));
-    margin-top: 14px
+    margin-top: 14px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto
+}
+
+.wide-chart .card-head {
+    gap: 12px;
+    flex-wrap: wrap
+}
+
+.wide-chart .segmented {
+    max-width: 100%;
+    overflow-x: auto
 }
 
 .forecast-row>div {
@@ -835,6 +867,10 @@ button {
 .forecast-row svg {
     color: var(--primary);
     margin: 12px
+}
+
+.hourly-forecast-card {
+    overflow: hidden
 }
 
 .weather-alerts-section {
@@ -1625,6 +1661,18 @@ button {
     .hero h1 {
         font-size: 52px
     }
+
+    .facility-toolbar {
+        max-width: 100%
+    }
+
+    .forecast-row {
+        display: flex
+    }
+
+    .forecast-row>* {
+        flex: 0 0 82px
+    }
 }
 
 @media(max-width:800px) {
@@ -1749,7 +1797,7 @@ button {
     }
 
     .forecast-row {
-        overflow: auto
+        overflow-x: auto
     }
 
     .forecast-row>div {
@@ -2537,6 +2585,11 @@ button {
     display: grid;
     grid-template-columns: .75fr 1.25fr;
     gap: 16px
+}
+
+.plan-builder select {
+    width: 100%;
+    max-width: 100%
 }
 
 .plan-builder label {

@@ -1,25 +1,65 @@
 # FrostGuard Demo Recording Guide
 
+## Official requirement
+
+Hackstead: Winterfest requires a 3–5 minute demonstration video. The prepared script targets approximately 4:00 minutes. The official rules also require a public source link, working application link, and description of what the project does, what it uses, and what was learned.
+
 ## Before recording
-- Open https://frostguard-ai.vercel.app in a visible browser, bring it to the foreground, and confirm the production page loads.
-- The English script is about 59 seconds, below the user's requested three-minute maximum. The official Hackstead: Winterfest 2026 event page and current video requirements could not be located, so this is not a claim about official rules.
-- Record the visible production browser with Playwright `page.screencast` to a WebM file; save it in session artifacts for review rather than committing generated footage to the repository.
-- Keep the browser visible for the entire capture. Confirm the selected production release and close unrelated tabs/notifications.
-- Stay signed out and avoid showing private data, browser notifications, unrelated tabs, or credentials.
-- Do not demonstrate sign-in, cloud data, two-browser Realtime, physical GPS, or RLS unless those exact behaviors have been manually verified.
-- Production London facility results were verified in the Phase 20 route check (100 public results). Show 3D only if it renders successfully during recording; geographic coverage and public listings are not guaranteed.
-- The screenshots under `docs/screenshots/` are local Playwright captures with mocked services. Do not present them as production footage.
-- Record only facility results that appear successfully in the application. Public listings may be incomplete or outdated.
 
-## Suggested sequence
-Follow [the English script](./DEMO_SCRIPT.md) and [time-coded subtitles](./DEMO_SUBTITLES.srt). Keep the demo to the verified city-weather, map, preparedness, guide, and simulation-disclosure flows.
+1. Open https://frostguard-ai.vercel.app in a clean browser profile.
+2. Confirm the production route loads and the selected city is a non-private, manually selected city.
+3. Use a 1920×1080 or 1280×720 browser window.
+4. Close unrelated tabs, notifications, and private account information.
+5. Keep the browser visible for the full capture.
+6. Confirm that no account is signed in unless cloud behavior has been separately verified.
+7. Review [the four-minute script](./DEMO_SCRIPT.md) and [subtitles](./DEMO_SUBTITLES.srt).
 
-1. Start at `/app` and show a manually selected city's live weather card. Do not call it physical GPS.
-2. Open `/app/weather` and show the provider timestamp, hourly details, ten-day outlook, rain/snow fields, and refresh countdown. State that no official warning is confirmed if the page shows none.
-3. Open `/app/map`, wait for public facility results, and show markers/cards. Switch to **3D terrain** only if it visibly renders; do not claim facility availability or route safety.
-4. Open `/app/checklist` and `/app/plan`; avoid deleting or overwriting existing user data.
-5. Open `/app/assistant` only if a fresh, safe conversation is available. Do not delete saved browser chat history to prepare the demo; use a clean, authorized browser profile if needed. Show the predefined Safety Guide, not the previously observed incomplete local-model answer. The new response guard is not yet live-verified.
-6. Open `/app/sos` and show the simulation-only disclosure without activating a real-world action.
-7. End with the safety disclaimer and explicitly state that authenticated cloud sync and Realtime have not been verified.
+## Recording method
 
-The demonstration video is **not recorded**. A visible production page was used for the two-minute weather scheduler verification, but the integrated browser became hidden during a subsequent read-only route dry run; the recording skill requires a visible page. Bring a clean production browser page to the foreground before recording. The exact official Hackstead: Winterfest 2026 event page and video requirements remain unverified; use this sub-minute script only as a draft under the user's requested three-minute maximum. Production screenshots from prior audits are separate session artifacts; repository screenshots use mocked providers and must not be presented as production footage. Review the real recording and subtitles before adding a public video link to the Devpost draft. Do not claim physical GPS, live Realtime, RLS, or authenticated CRUD until those tests pass.
+### macOS built-in recorder
+
+1. Press **Shift + Command + 5**.
+2. Choose **Record Selected Portion**.
+3. Select the browser window or a 16:9 region.
+4. Confirm microphone audio is enabled if narrating live.
+5. Click **Record**.
+6. Run the script without opening private pages or triggering real services.
+7. Stop recording with the menu-bar control.
+8. Review the resulting MOV for duration, audio, and accidental private content.
+
+### Integrated browser or Playwright
+
+Use `page.screencast` only when the page is visible. Save the WebM in the session artifact folder, not in the repository. Use the script as a fixed sequence and review the result before upload.
+
+## Shot sequence
+
+1. Landing page and responsive navigation.
+2. Overview with a manually selected city.
+3. Weather page, timestamp, hourly detail, ten-day forecast, and refresh countdown.
+4. Alert/advisory disclosure.
+5. Safety Map, public facility cards, external directions, and 3D only if successful.
+6. Checklist and Winter Plan.
+7. Safety Assistant with a weather-backed answer and predefined guide.
+8. Architecture/disclosure screens.
+9. SOS simulation-only disclosure.
+
+## Do not record
+
+- Exact home coordinates or a precise location label.
+- Account email addresses or identifiers.
+- Supabase dashboard credentials or test accounts.
+- A fabricated official warning.
+- A real SOS, emergency call, or community message.
+- Physical GPS unless independently verified.
+- Cloud Realtime, authenticated CRUD, or RLS unless independently verified.
+- Local AI output that is incomplete or misleading.
+
+## After recording
+
+- Verify duration is 3:00–5:00.
+- Check narration and subtitles for alignment.
+- Confirm no private data appears.
+- Export a 1080p MP4 when practical.
+- Store the final file outside the repository.
+- Upload to YouTube Unlisted or another Devpost-supported host only after explicit authorization.
+- Add the approved URL to the Devpost draft. Do not invent a URL before upload.

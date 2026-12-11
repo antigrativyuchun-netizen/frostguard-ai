@@ -1,27 +1,35 @@
 1
-00:00:00,000 --> 00:00:07,000
-FrostGuard brings winter-weather context and practical preparedness tools into one safety-focused app.
+00:00:00,000 --> 00:00:25,000
+Winter emergencies can become dangerous quickly, but preparation should be calm, understandable, and accessible. FrostGuard AI brings weather context, public safety-map information, and practical preparedness tools into one responsive application.
 
 2
-00:00:07,000 --> 00:00:15,000
-This Overview uses London, selected from city search; it is not device GPS. The risk score is an educational estimate.
+00:00:25,000 --> 00:00:50,000
+The landing page introduces the app with a responsive, animated interface. The dashboard adapts to phones, tablets, and desktops, with light and dark themes. Its winter-risk score is an educational estimate, not an official warning or guarantee.
 
 3
-00:00:15,000 --> 00:00:26,000
-Open-Meteo provides current conditions, hourly details, and a ten-day outlook. A foreground production test observed two scheduled requests 60 seconds apart; the provider timestamp stayed unchanged. No official warning is confirmed here.
+00:00:50,000 --> 00:01:35,000
+The Weather page uses Open-Meteo for worldwide city search and forecast data. London is selected manually, so this demonstrates city weather, not device GPS. It shows provider timestamps, current conditions, rain, snowfall, hourly detail, and a ten-day outlook.
 
 4
-00:00:26,000 --> 00:00:36,000
-The map displays public OpenStreetMap facility results. Listings, availability, and directions may be incomplete; this is not an authoritative directory.
+00:01:35,000 --> 00:02:00,000
+A foreground production check observed two actual Open-Meteo requests exactly sixty seconds apart while the page was visible. FrostGuard leaves provider timestamps unchanged when upstream data is unchanged and does not invent changing temperatures.
 
 5
-00:00:36,000 --> 00:00:45,000
-The checklist starts with Prepare warm clothing, and the Winter Plan offers rules-based steps. Neither guarantees safety.
+00:02:00,000 --> 00:02:40,000
+FrostGuard separates official warnings from its own educational forecast advisories. The Safety Map combines Leaflet, OpenStreetMap, and optional MapLibre 3D terrain. Public facility listings may be incomplete or outdated and are not an authoritative directory.
 
 6
-00:00:45,000 --> 00:00:53,000
-Weather questions use forecast data; safety instructions use the predefined guide. Local AI remains experimental. SOS and Community are simulations only.
+00:02:40,000 --> 00:03:05,000
+The checklist supports adding, editing, deleting, completing, searching, categories, and progress. The Winter Preparedness Plan creates practical rules-based steps that can be saved, printed, and exported.
 
 7
-00:00:53,000 --> 00:00:59,000
-GPS and cloud Realtime remain unverified. Development assistance from ChatGPT and GitHub Copilot is disclosed in the submission.
+00:03:05,000 --> 00:03:30,000
+Weather questions use actual forecast data. Common safety questions use a labeled predefined guide. Optional local AI uses WebLLM and Qwen2.5 with consent, but remains experimental and falls back to dependable guidance when output is incomplete.
+
+8
+00:03:30,000 --> 00:03:45,000
+FrostGuard uses React, TypeScript, Vite, Open-Meteo, OpenStreetMap, MapLibre, Leaflet, and optional Supabase. Cloud Sync is opt-in, and the application does not ship a service-role key.
+
+9
+00:03:45,000 --> 00:04:00,000
+SOS and Community are simulations. ChatGPT and GitHub Copilot assisted with planning, code, tests, and documentation. For real emergencies, follow official local forecasts and contact official emergency services.

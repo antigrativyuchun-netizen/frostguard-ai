@@ -8,6 +8,21 @@
 - The live map previously exposed the 3D transition state and the honest “Unnamed facility” fallback.
 - The repo's `docs/screenshots/` still contains automated local captures with mocked providers. Genuine production screenshots from this audit are saved separately in the Copilot session artifacts.
 
+## Phase 21 submission-readiness review
+- **VERIFIED LIVE:** Official Hackstead: Winterfest 2026 page and rules were retrieved. The event requires ages 13–18, a 1–4 person team, a 3–5 minute demo, a public code link, a working app link, and a description of what the project does, technologies used, and what was learned. The official deadline is December 20, 2026 at 4:00 PM CST.
+- **VERIFIED LIVE:** The GitHub repository is public and the default branch is `main`.
+- **VERIFIED LIVE:** Production routes `/`, `/app`, `/app/weather`, `/app/map`, `/app/checklist`, `/app/plan`, `/app/assistant`, `/app/settings`, `/app/sos`, `/app/community`, and `/app/resources` returned HTTP 200 and produced no captured browser console errors.
+- **VERIFIED LIVE:** A direct Open-Meteo London request returned current conditions, 240 hourly records, and 10 daily records. The production facility endpoint returned 100 public facility records across hospital, clinic, pharmacy, fire-station, and police categories.
+- **VERIFIED LIVE:** Sequential Lighthouse on 2026-12-11 measured Landing **100 Performance / 93 Accessibility / 100 Best Practices / 100 SEO**, Overview **100 / 100 / 100 / 100**, and Weather **100 / 96 / 100 / 100**. FCP/LCP were 0.912 s for Landing, 0.925 s for Overview, and 0.932 s for Weather; TBT was 0–2.5 ms and CLS was 0.
+- **VERIFIED WITH AUTOMATED TESTS:** The responsive matrix now checks 50 combinations across `/app`, `/app/weather`, `/app/map`, `/app/plan`, and `/app/community` at 320, 375, 390, 430, 768, 820, 1024, 1280, 1440, and 1920 pixels. The previously reproducible Weather, Map, Community, and 320px Plan overflow failures were fixed and the Chromium regression test passes.
+- **VERIFIED LIVE:** Genuine production screenshots were captured for landing, desktop/tablet/mobile Overview, Weather, 2D map, 3D map, Checklist, Winter Plan, Assistant, and Settings. They are stored outside the repository in the Phase 21 session artifacts and are not the mocked repository screenshots.
+- **IMPLEMENTED:** The previous 59-second demo was replaced with an approximately four-minute English script, matching subtitles, shot sequence, macOS recording instructions, and an honest limitations section.
+- **IMPLEMENTED:** README, AI disclosure, privacy, safety, Devpost draft, and submission checklist now describe the current repository and verification state without old test-count or commit claims.
+- **BLOCKED:** No genuine 3–5 minute demo video exists because no visible production browser/page was available for recording.
+- **BLOCKED:** Supabase authentication, CRUD, Realtime, and RLS remain unverified. The accessible dashboard session remained unauthenticated; no test users or records were created.
+- **BLOCKED:** Physical GPS and real notification delivery remain unverified. Mocked browser geolocation and notification-state tests are not live-device evidence.
+- **IMPLEMENTED BUT UNVERIFIED:** The updated local-model response guards are covered by automated tests but have not been retested in a live WebGPU browser.
+
 ## Final automated checks
 - `npm run lint`: passed with 29 existing React/React Hooks warnings.
 - `npm run typecheck`: passed.

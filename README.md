@@ -1,52 +1,65 @@
 # FrostGuard AI
 
-FrostGuard AI is a responsive winter emergency preparedness application for the Hackstead: Winterfest 2026 hackathon.
+FrostGuard AI is a responsive winter emergency preparedness application built for Hackstead: Winterfest 2026.
 
 **Slogan:** Stay warm. Stay aware. Stay safe.
 
-## Features
-- Open-Meteo weather and geocoding with cached fallback
-- Global GPS, manual-city, and applied-map location synchronization
-- Current, hourly, and seven-day weather with timezone and refresh status
-- Transparent educational winter risk estimate
-- Persistent safety checklist and preparedness plan
-- Optional Supabase Auth and consent-based account sync
-- Leaflet/OpenStreetMap facility map with optional MapLibre 3D mode
-- Clearly labeled SOS and community simulations
-- Predefined offline safety guide; optional local WebGPU assistant with explicit model-download consent; Gemini is optional
-- Searchable safety resource library
-- Personalized Winter Preparedness Plan with save, print, and export
-- Lazy-loaded map and chart routes
-- First-time onboarding and PWA application-shell support
+## What it does
+
+- Live global weather from Open-Meteo, including current, hourly, seven-day, and ten-day forecasts.
+- Consent-based browser location, worldwide city search, and map-location selection.
+- Provider timestamps, centralized 60-second refreshes while visible and online, rain/snow data, and forecast-based educational advisories.
+- Leaflet/OpenStreetMap and optional MapLibre 3D mapping with public facility search and external directions.
+- Persistent checklist and personalized Winter Preparedness Plan.
+- Weather-aware Safety Guide with optional consent-gated local WebLLM/Qwen2.5 generation.
+- Optional Supabase authentication and Cloud Sync with explicit consent.
+- Clearly labeled SOS and Community simulations.
+- Responsive light/dark interfaces and PWA application-shell support.
+
+FrostGuard is an educational preparedness tool. It is not an official warning service, emergency dispatch system, or guarantee of safety.
+
+## Architecture
+
+- React 19, TypeScript, Vite, React Router, and Tailwind CSS.
+- Open-Meteo for geocoding and forecast data.
+- Leaflet, OpenStreetMap, Overpass, and optional MapLibre 3D.
+- Recharts for deferred weather charts.
+- WebLLM with `Qwen2.5-0.5B-Instruct-q4f16_1-MLC` for optional local inference.
+- Supabase Auth, Postgres, and Realtime when Cloud Sync is enabled.
+- Vitest and Playwright for unit and browser tests.
+- Vercel for production hosting and serverless endpoints.
 
 ## Local development
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
-`npm run dev` runs the frontend. The `/api/assistant` endpoint requires Vercel CLI or a deployed Vercel environment.
 
-## Optional AI
-The offline Safety Guide uses predefined educational responses and does not require an AI service. The Assistant also offers an optional local WebGPU mode using the Apache-2.0 Qwen2.5 0.5B model. It downloads model files only after the user opts in, requires a compatible browser/device, and may use substantial storage and memory. If unavailable or declined, the predefined guide remains available. This is not an emergency service or a guarantee of safety.
+Production build:
 
-The optional Gemini endpoint is separate from the local model and disabled by default.
+```bash
+npm run build
+```
 
-## Gemini configuration
-Copy `.env.example` to `.env.local` and set server-only variables:
+The frontend runs with Vite. The optional `/api/assistant` endpoint requires Vercel CLI or a deployed Vercel environment.
+
+## Public environment configuration
+
+Copy `.env.example` to `.env.local` when needed:
 
 ```text
-GEMINI_API_KEY=your_server_side_key
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash
 AI_ENDPOINT_ENABLED=false
 ```
 
-Never use a `VITE_` prefix for private credentials.
-
-To test the serverless endpoint locally, install the Vercel CLI and run `vercel dev`. Enter server-only Gemini values in Vercel project environment settings or a local Vercel environment. Do not paste secrets into source files or chat.
-
-AI endpoint enablement remains disabled by default. The public endpoint should only be enabled after distributed abuse protection is configured.
+The `VITE_` values are public client configuration. Never add a Supabase service-role key, database password, or other private credential to a Vite variable or source file. The optional Gemini values are server-only and remain disabled by default.
 
 ## Validation
+
 ```bash
 npm run lint
 npm run typecheck
@@ -54,35 +67,39 @@ npm run test
 npm run test:e2e -- --project=chromium --project=webkit
 npm run build
 npm audit --omit=dev
+git diff --check
 ```
 
-The Playwright suite uses mocked weather, geocoding, and facility responses. Its screenshots under `docs/screenshots/` are local test captures, not production evidence. Current local verification reports 23 unit tests and 32 Chromium/WebKit tests passing; two Supabase-auth cases are skipped when the test environment has no Supabase configuration. Real account, Realtime, RLS, and physical-device tests remain separate manual checks.
+The browser suite uses mocked provider responses for deterministic tests. Mocked GPS, weather, facility, database, and notification tests are not evidence of live physical-device or production integration.
 
-Browser projects cover Chromium and WebKit in the current environment. Firefox browser installation was not launchable in this macOS session due to a temporary-profile environment failure.
+## Data and safety
 
-## Vercel
-Import the GitHub repository in Vercel, add server-side Gemini environment variables if desired, and deploy. The app remains usable without a key.
+- Weather is supplied by Open-Meteo and may change as the provider updates its model or data.
+- Official warning coverage varies; FrostGuard educational advisories are not official alerts.
+- Public map listings may be incomplete or outdated.
+- Location permission is explicit and precise coordinates are not permanently stored.
+- SOS and Community features are simulations and never contact emergency services or people.
+- Optional local AI is experimental; weather questions use live provider data and safety questions use predefined guidance.
+
+## Verification status
+
+The current verification ledger is [docs/FINAL_FEATURE_AUDIT.md](./docs/FINAL_FEATURE_AUDIT.md). Physical GPS, real browser notifications, authenticated Supabase CRUD/Realtime/RLS, and a genuine demo recording remain manual or blocked where noted.
+
+## Links
+
+- Production: https://frostguard-ai.vercel.app
+- GitHub: https://github.com/antigrativyuchun-netizen/frostguard-ai
+- Hackstead: https://hackstead.devpost.com/
+- Submission draft: [docs/DEVPOST_SUBMISSION.md](./docs/DEVPOST_SUBMISSION.md)
 
 ## Credits
-- Weather: [Open-Meteo](https://open-meteo.com/)
-- Map: [OpenStreetMap](https://www.openstreetmap.org/)
-- Icons: Lucide
-- Charts: Recharts
-- Optional AI: Google Gemini
-- Optional local AI: WebLLM with Qwen2.5 0.5B Instruct (Apache-2.0)
 
-Educational use only. Not an official warning or emergency service.
+- Open-Meteo
+- OpenStreetMap and Overpass
+- MapLibre and Leaflet
+- Supabase
+- WebLLM and Qwen2.5-0.5B-Instruct
+- Recharts and Lucide
+- Vitest and Playwright
 
-## Release status
-- Repository: https://github.com/antigrativyuchun-netizen/frostguard-ai
-- Production URL: https://frostguard-ai.vercel.app
-- Latest pushed commit checked in this pass: `0b79a1c`; its GitHub Actions run succeeded.
-- The production URL returned HTTP 200. The exact deployed commit was not independently confirmed in this pass.
-- Current local changes have not been pushed or deployed.
-
-The public AI endpoint remains disabled unless `AI_ENDPOINT_ENABLED=true` and server-side credentials are configured.
-
-## Supabase setup
-FrostGuard supports optional Supabase Auth and consent-based Cloud Sync. Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, it remains usable in local guest mode. Live authenticated CRUD, two-user RLS isolation, and two-browser Realtime have not been verified in this pass; see [the final feature audit](./docs/FINAL_FEATURE_AUDIT.md).
-
-The migration is in `supabase/migrations/20261207180000_frostguard_core.sql`. Never commit service-role keys or database passwords.
+ChatGPT and GitHub Copilot assisted with planning, implementation, debugging, testing, and documentation. The participant remains responsible for reviewing all generated work and for all personal contribution claims.
